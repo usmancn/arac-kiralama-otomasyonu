@@ -2,12 +2,25 @@
 // CUSTOMER PAGES
 // ============================================================
 
+function getLoyaltyTier(spent) {
+  if (spent >= 15000) {
+    return { name: 'Platinum VIP', discount: 0.15, color: '#e5e7eb', bg: 'linear-gradient(135deg, #1f2937, #111827)', border: 'rgba(255,255,255,0.2)', text: '#ffffff', next: null, nextAmount: 0 };
+  } else if (spent >= 5000) {
+    return { name: 'Gold Club', discount: 0.10, color: '#f59e0b', bg: 'linear-gradient(135deg, #d97706, #78350f)', border: 'rgba(245,158,11,0.2)', text: '#ffffff', next: 'Platinum VIP', nextAmount: 15000 - spent };
+  } else if (spent >= 1500) {
+    return { name: 'Silver Member', discount: 0.05, color: '#94a3b8', bg: 'linear-gradient(135deg, #475569, #1e293b)', border: 'rgba(148,163,184,0.2)', text: '#ffffff', next: 'Gold Club', nextAmount: 5000 - spent };
+  } else {
+    return { name: 'Classic Member', discount: 0.00, color: '#b91c1c', bg: 'linear-gradient(135deg, #1e293b, #0f172a)', border: 'rgba(200,16,46,0.1)', text: '#94a3b8', next: 'Silver Member', nextAmount: 1500 - spent };
+  }
+}
+
 function renderCustomerDashboard() {
   const myRes = DB.reservations.filter(r => r.customerId === currentUser.id);
   const active = myRes.filter(r => r.status === 'Active').length;
   const done   = myRes.filter(r => r.status === 'Completed').length;
   const spent  = myRes.filter(r => r.paymentStatus === 'Paid').reduce((s,r)=>s+r.totalAmount,0);
   const avail  = DB.vehicles.filter(v => v.status === 'Available').length;
+  const tier   = getLoyaltyTier(spent);
 
   const recentRows = myRes.slice(-4).reverse().map(r => {
     const v = getVehicleById(r.vehicleId);
@@ -38,6 +51,37 @@ function renderCustomerDashboard() {
     ${featuredFleetCarouselHtml(premium.length ? premium : featured.slice(0, 4), 'Premium & SUV', 'Konforlu segmentte öne çıkan modeller')}
     ${whyUsCarouselHtml()}
     <section class="section-block section-inset">
+      
+      <!-- VIP SADAKAT KARTI -->
+      <div class="vip-loyalty-card" style="background:${tier.bg}; border:1px solid ${tier.border}; color:${tier.text}; padding:26px 30px; border-radius:20px; margin-bottom:32px; position:relative; overflow:hidden; box-shadow:0 12px 35px rgba(0,0,0,0.18)">
+        <div style="position:absolute; right:-25px; top:-25px; font-size:140px; opacity:0.07; font-weight:900; pointer-events:none; transform:rotate(-15deg); font-family:'Plus Jakarta Sans',sans-serif;">VIP</div>
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:16px;">
+          <div>
+            <span style="font-size:10px; text-transform:uppercase; letter-spacing:3px; font-weight:800; opacity:0.75; display:block; margin-bottom:8px;">DriveFleet Privilege Club</span>
+            <h2 style="font-size:30px; font-weight:900; margin:0; letter-spacing:-0.5px; color:${tier.color}; display:flex; align-items:center; gap:10px;">
+              ${tier.name}
+              <span style="font-size:12px; background:rgba(255,255,255,0.15); border:1px solid rgba(255,255,255,0.25); padding:3px 10px; border-radius:999px; color:#fff; font-weight:600;">ÜYE</span>
+            </h2>
+            <p style="font-size:13px; margin:8px 0 0 0; opacity:0.85">Sistemdeki kiralama harcamalarınızla anında özel indirim oranları kazanın.</p>
+          </div>
+          <div style="text-align:right;">
+            <span style="font-size:10px; text-transform:uppercase; letter-spacing:1.5px; display:block; opacity:0.75; margin-bottom:4px;">KAZANILAN İNDİRİM</span>
+            <span style="font-size:36px; font-weight:900; color:${tier.color}; text-shadow: 0 2px 10px rgba(0,0,0,0.2)">%${tier.discount * 100} İndirim</span>
+          </div>
+        </div>
+        
+        <div style="margin-top:28px; background: rgba(0,0,0,0.15); padding: 16px 20px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.06);">
+          <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:8px; opacity:0.95;">
+            <span>Toplam VIP Harcama: <strong style="color:${tier.color}; font-size:14px; font-weight:800;">${formatMoney(spent)}</strong></span>
+            ${tier.next ? `<span>Bir sonraki seviye (<strong>${tier.next}</strong>) için <strong>${formatMoney(tier.nextAmount)}</strong> daha harcayın</span>` : `<span>Tebrikler! En yüksek VIP statüsündesiniz. 👑</span>`}
+          </div>
+          ${tier.next ? `
+          <div style="width:100%; height:8px; background:rgba(255,255,255,0.12); border-radius:4px; overflow:hidden;">
+            <div style="width:${Math.min(100, (spent / (spent + tier.nextAmount)) * 100)}%; height:100%; background:${tier.color}; border-radius:4px; box-shadow: 0 0 8px ${tier.color}; transition: width 0.5s ease-in-out;"></div>
+          </div>` : ''}
+        </div>
+      </div>
+
       <div class="stats stats-inline">
         <div class="stat"><div class="stat-ico si-green">${navIcon('list')}</div><div><div class="stat-val">${active}</div><div class="stat-lbl">Aktif kiralama</div></div></div>
         <div class="stat"><div class="stat-ico si-yellow">${navIcon('chart')}</div><div><div class="stat-val">${done}</div><div class="stat-lbl">Tamamlanan</div></div></div>
@@ -122,15 +166,45 @@ function openBkFromSearch(vid) {
 function vCard(v, days) {
   const b = getBranchById(v.branchId);
   enrichVehicleCatalog(v);
-  return `<div class="v-card" onclick="openBk(${v.id})">
+  
+  // VIP Loyalty calculations
+  const myRes = DB.reservations.filter(r => r.customerId === currentUser.id);
+  const spent = myRes.filter(r => r.paymentStatus === 'Paid').reduce((s,r)=>s+r.totalAmount,0);
+  const tier = getLoyaltyTier(spent);
+  const discountedRate = v.dailyRate * (1 - tier.discount);
+  
+  const discountBadge = tier.discount > 0 
+    ? `<span style="background:${tier.color}; color:#1a1d24; font-size:10px; font-weight:800; padding:2px 8px; border-radius:4px; margin-left:8px; display:inline-block; vertical-align:middle;">VIP %${tier.discount*100}</span>` 
+    : '';
+
+  const rateHtml = tier.discount > 0 
+    ? `<div style="display:flex; align-items:center; gap:6px;">
+         <span style="font-size:11px; text-decoration:line-through; color:var(--text3);">${formatMoney(v.dailyRate)}</span>
+         <span class="v-price" style="color:var(--accent); font-weight:800;">${formatMoney(discountedRate)}</span>
+       </div>`
+    : `<div class="v-price">${formatMoney(v.dailyRate)}</div>`;
+
+  const totalHtml = tier.discount > 0
+    ? `<div>
+         <div style="font-size:11px; text-decoration:line-through; color:var(--text3);">${formatMoney(v.dailyRate*days)}</div>
+         <div class="v-total" style="color:var(--accent); font-weight:900;">${formatMoney(discountedRate*days)}</div>
+       </div>`
+    : `<div class="v-total">${formatMoney(v.dailyRate*days)}</div>`;
+
+  return `<div class="v-card" onclick="openBk(${v.id})" style="cursor:pointer;">
     ${vehicleThumb(v)}
-    ${vehicleTitleHtml(v)}
-    <div class="v-plate">${v.plate} · ${v.year} · ${b?.city || '—'}</div>
-    ${vehicleSpecsHtml(v, true)}
-    ${vehicleFeaturesHtml(v, 2)}
-    <div class="v-foot">
-      <div><div class="v-price">${formatMoney(v.dailyRate)}</div><div class="v-price-lbl">/ gün</div></div>
-      <div style="text-align:right"><div class="v-total">${formatMoney(v.dailyRate*days)}</div><div class="v-price-lbl">${days} gün toplam</div></div>
+    <div style="padding:16px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        ${vehicleTitleHtml(v)}
+        ${discountBadge}
+      </div>
+      <div class="v-plate" style="margin-top:4px;">${v.plate} · ${v.year} · ${b?.city || '—'}</div>
+      ${vehicleSpecsHtml(v, true)}
+      ${vehicleFeaturesHtml(v, 2)}
+      <div class="v-foot" style="margin-top:12px; border-top:1px solid #f1f3f5; padding-top:12px; display:flex; justify-content:space-between;">
+        <div>${rateHtml}<div class="v-price-lbl">/ gün</div></div>
+        <div style="text-align:right">${totalHtml}<div class="v-price-lbl">${days} gün toplam</div></div>
+      </div>
     </div>
   </div>`;
 }
@@ -145,7 +219,15 @@ function openBk(vid) {
 function renderBk() {
   const v = selVehicle;
   const days = calcDays(bkStart, bkEnd);
-  const total = v.dailyRate * days;
+  
+  // VIP Loyalty calculations
+  const myRes = DB.reservations.filter(r => r.customerId === currentUser.id);
+  const spent = myRes.filter(r => r.paymentStatus === 'Paid').reduce((s,r)=>s+r.totalAmount,0);
+  const tier = getLoyaltyTier(spent);
+  const baseTotal = v.dailyRate * days;
+  const discountAmount = baseTotal * tier.discount;
+  const finalTotal = baseTotal - discountAmount;
+
   const b = getBranchById(v.branchId);
   const brOpts = DB.branches.map(br=>`<option value="${br.id}"${br.id===v.branchId?' selected':''}>${br.name}</option>`).join('');
   const stepLabels = ['Araç','Rezervasyon','Ödeme','Onay'];
@@ -173,7 +255,13 @@ function renderBk() {
         </div>
         <div class="d-row"><span class="d-key">Plaka</span><span class="d-val" style="font-family:monospace">${v.plate}</span></div>
         <div class="d-row"><span class="d-key">Şube</span><span class="d-val">${b?.name}</span></div>
-        <div class="d-row"><span class="d-key">Günlük ücret</span><span class="d-val" style="color:var(--accent);font-weight:700">${formatMoney(v.dailyRate)}</span></div>
+        <div class="d-row">
+          <span class="d-key">Günlük ücret</span>
+          <span class="d-val">
+            ${tier.discount > 0 ? `<span style="text-decoration:line-through;color:var(--text3);font-size:12px;margin-right:6px;">${formatMoney(v.dailyRate)}</span>` : ''}
+            <span style="color:var(--accent);font-weight:700">${formatMoney(v.dailyRate * (1 - tier.discount))}</span>
+          </div>
+        </div>
       </div>
       <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('bkModal')">İptal</button><button class="btn btn-primary" onclick="bkStep=2;renderBk()">Devam →</button></div>`;
   } else if (bkStep === 2) {
@@ -187,7 +275,22 @@ function renderBk() {
         </div>
         <div class="form-group"><label class="form-label">Alış Şubesi</label><select class="form-control" id="bPick">${brOpts}</select></div>
         <div class="form-group"><label class="form-label">İade Şubesi</label><select class="form-control" id="bRet">${brOpts}</select></div>
-        <div class="sum-box"><div class="sum-lbl">Tahmini Toplam (${days} gün)</div><div class="sum-total">${formatMoney(total)}</div></div>
+        
+        <div class="sum-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="sum-lbl">Kiralama Bedeli (${days} gün)</span>
+            <span style="font-weight:600;">${formatMoney(baseTotal)}</span>
+          </div>
+          ${tier.discount > 0 ? `
+          <div style="display:flex;justify-content:space-between;align-items:center;color:var(--green);font-size:13px;margin:6px 0;">
+            <span>VIP Üye İndirimi (${tier.name} - %${tier.discount*100})</span>
+            <span>-${formatMoney(discountAmount)}</span>
+          </div>` : ''}
+          <div style="border-top:1px solid rgba(0,0,0,0.06);margin-top:10px;padding-top:10px;display:flex;justify-content:space-between;align-items:center;">
+            <span class="sum-lbl" style="font-weight:800;color:var(--text);">Net Toplam</span>
+            <span class="sum-total">${formatMoney(finalTotal)}</span>
+          </div>
+        </div>
       </div>
       <div class="modal-footer"><button class="btn btn-ghost" onclick="bkStep=1;renderBk()">← Geri</button><button class="btn btn-primary" onclick="toPayment()">Ödemeye Geç →</button></div>`;
   } else if (bkStep === 3) {
@@ -195,7 +298,21 @@ function renderBk() {
       <div class="modal-header"><div class="modal-title">Ödeme</div><button class="modal-close" onclick="closeModal('bkModal')">✕</button></div>
       ${stepsHtml}
       <div class="modal-body">
-        <div class="sum-box"><div class="sum-lbl">Ödenecek Tutar</div><div class="sum-total">${formatMoney(total)}</div></div>
+        <div class="sum-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;opacity:0.8;">
+            <span>Kiralama Bedeli</span>
+            <span>${formatMoney(baseTotal)}</span>
+          </div>
+          ${tier.discount > 0 ? `
+          <div style="display:flex;justify-content:space-between;align-items:center;color:var(--green);font-size:12px;margin:4px 0;">
+            <span>VIP İndirimi (%${tier.discount*100})</span>
+            <span>-${formatMoney(discountAmount)}</span>
+          </div>` : ''}
+          <div style="border-top:1px solid rgba(0,0,0,0.06);margin-top:8px;padding-top:8px;display:flex;justify-content:space-between;align-items:center;">
+            <span class="sum-lbl" style="font-weight:800;color:var(--text);">Ödenecek Tutar</span>
+            <span class="sum-total" style="font-size:22px;">${formatMoney(finalTotal)}</span>
+          </div>
+        </div>
         <div class="form-group"><label class="form-label">Kart Üzerindeki İsim</label><input class="form-control" id="cName" placeholder="AD SOYAD"/></div>
         <div class="form-group"><label class="form-label">Kart Numarası</label><input class="form-control" id="cNo" placeholder="**** **** **** ****" maxlength="19" oninput="fmtCard(this)"/></div>
         <div class="form-row">
@@ -207,19 +324,89 @@ function renderBk() {
       <div class="modal-footer"><button class="btn btn-ghost" onclick="bkStep=2;renderBk()">← Geri</button><button class="btn btn-primary" onclick="completePay()">Ödemeyi Onayla →</button></div>`;
   } else {
     const resId = DB.nextReservationId - 1;
+    const resObj = DB.reservations.find(r => r.id === resId) || {};
+    
+    // Gelişmiş Premium Fatura Arayüzü
     body = `
-      <div class="modal-header"><div class="modal-title">Rezervasyon Tamamlandı</div><button class="modal-close" onclick="closeModal('bkModal')">✕</button></div>
+      <div class="modal-header">
+        <div class="modal-title">Ödeme & Rezervasyon Başarılı</div>
+        <button class="modal-close" onclick="closeModal('bkModal')">✕</button>
+      </div>
       ${stepsHtml}
-      <div class="modal-body" style="text-align:center;padding:32px 20px">
-        <div style="font-size:56px;margin-bottom:16px">✓</div>
-        <div style="font-size:18px;font-weight:800;margin-bottom:8px">Rezervasyonunuz Alındı</div>
-        <div style="font-size:13px;color:var(--text2);margin-bottom:20px">Onay e-postası gönderildi. Araç tesliminde ehliyetinizi getirin.</div>
-        <div class="sum-box" style="display:inline-block;text-align:left;min-width:200px">
-          <div class="sum-lbl">Rezervasyon No</div>
-          <div style="font-size:20px;font-weight:800;font-family:monospace">#${resId}</div>
+      <div class="modal-body" style="background:#f8f9fb;padding:24px;">
+        
+        <!-- Premium Fatura Tasarımı -->
+        <div class="invoice-box" id="printInvoice" style="background:white;border-radius:14px;padding:32px;box-shadow:0 4px 20px rgba(0,0,0,0.04);border:1px solid #eef0f4;position:relative;">
+          
+          <!-- Fatura Başlığı -->
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px dashed #e2e8f0;padding-bottom:20px;margin-bottom:24px;">
+            <div>
+              <div style="font-size:20px;font-weight:900;color:var(--sidebar);display:flex;align-items:center;gap:6px;">
+                <span style="background:var(--accent);color:white;width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:14px;">🚗</span>
+                DriveFleet
+              </div>
+              <div style="font-size:11px;color:var(--text3);margin-top:4px;">Elektronik Kiralama Faturası</div>
+            </div>
+            <div style="text-align:right;">
+              <span style="font-size:10px;background:#def7ec;color:#03543f;font-weight:700;padding:4px 10px;border-radius:999px;display:inline-block;margin-bottom:6px;">ÖDENDİ</span>
+              <div style="font-family:monospace;font-size:13px;font-weight:700;color:var(--text2)">#RES-${resId}</div>
+            </div>
+          </div>
+          
+          <!-- Müşteri & Şube Detayları -->
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;font-size:12px;margin-bottom:24px;color:var(--text2);">
+            <div>
+              <strong style="color:var(--text);display:block;margin-bottom:4px;">MÜŞTERİ</strong>
+              ${currentUser.firstName} ${currentUser.lastName}<br>
+              ${currentUser.email}<br>
+              VIP Durumu: <span style="font-weight:700;color:${tier.color}">${tier.name}</span>
+            </div>
+            <div>
+              <strong style="color:var(--text);display:block;margin-bottom:4px;">KİRALAMA DETAYI</strong>
+              Araç: <strong>${v.brand} ${v.model}</strong> (${v.plate})<br>
+              Alış Şubesi: ${getBranchById(resObj.pickupBranchId)?.name || b?.name}<br>
+              Süre: ${days} gün (${formatDate(bkStart)} - ${formatDate(bkEnd)})
+            </div>
+          </div>
+          
+          <!-- Hesap Özeti Tablosu -->
+          <div style="border-top:1px solid #f1f3f5;border-bottom:1px solid #f1f3f5;padding:14px 0;margin-bottom:24px;font-size:13px;">
+            <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+              <span>Günlük Bedel (${days} Gün × ${formatMoney(v.dailyRate)})</span>
+              <span style="font-weight:600;">${formatMoney(baseTotal)}</span>
+            </div>
+            ${tier.discount > 0 ? `
+            <div style="display:flex;justify-content:space-between;margin-bottom:8px;color:var(--green);">
+              <span>VIP Privilege İndirimi (-%${tier.discount*100})</span>
+              <span>-${formatMoney(discountAmount)}</span>
+            </div>` : ''}
+            <div style="display:flex;justify-content:space-between;margin-bottom:8px;opacity:0.8;font-size:12px;">
+              <span>KDV (%20)</span>
+              <span>Dahildir</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;margin-top:14px;padding-top:14px;border-top:1px dashed #e2e8f0;font-size:16px;font-weight:900;color:var(--sidebar);">
+              <span>GENEL TOPLAM</span>
+              <span style="color:var(--accent);font-size:18px;">${formatMoney(finalTotal)}</span>
+            </div>
+          </div>
+          
+          <!-- QR Kod ve Alt Bilgi -->
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div style="font-size:11px;color:var(--text3);max-width:240px;line-height:1.4;">
+              * Bu belge DriveFleet Kiralama Otomasyonu tarafından dijital olarak düzenlenmiştir. Teslimat anında barkod ile sorgulanabilir.
+            </div>
+            <!-- Dinamik CSS QR Kod simülasyonu -->
+            <div style="width:70px;height:70px;border:1px solid #e2e8f0;padding:4px;border-radius:6px;background:white;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,0.03);">
+              <div style="width:100%;height:100%;background:repeating-conic-gradient(from 0deg,#000 0deg 90deg,#fff 0deg 180deg) 0 0/14px 14px;filter:contrast(150%);"></div>
+            </div>
+          </div>
+          
         </div>
       </div>
-      <div class="modal-footer"><button class="btn btn-primary" onclick="closeModal('bkModal');showPage('myReservations')">Rezervasyonlarıma Git →</button></div>`;
+      <div class="modal-footer" style="background:white;">
+        <button class="btn btn-ghost" onclick="window.print()" style="gap:6px;">🖨️ Yazdır / PDF Kaydet</button>
+        <button class="btn btn-primary" onclick="closeModal('bkModal');showPage('myReservations')">Rezervasyonlarıma Git →</button>
+      </div>`;
   }
   document.getElementById('bkContent').innerHTML = body;
 }
@@ -239,15 +426,46 @@ function completePay() {
   const exp  = document.getElementById('cExp').value.trim();
   const cvv  = document.getElementById('cCvv').value.trim();
   if (!name||no.length<16||!exp||cvv.length<3) { showAlert('payErr','Kart bilgilerini eksiksiz doldurun.','danger'); return; }
+  
   const days   = calcDays(bkStart, bkEnd);
-  const total  = selVehicle.dailyRate * days;
+  
+  // VIP Loyalty calculations for final amount
+  const myRes = DB.reservations.filter(r => r.customerId === currentUser.id);
+  const spent = myRes.filter(r => r.paymentStatus === 'Paid').reduce((s,r)=>s+r.totalAmount,0);
+  const tier = getLoyaltyTier(spent);
+  const baseTotal = selVehicle.dailyRate * days;
+  const finalTotal = baseTotal * (1 - tier.discount);
+
   const pickId = parseInt(document.getElementById('bPick')?.value || selVehicle.branchId);
   const retId  = parseInt(document.getElementById('bRet')?.value  || selVehicle.branchId);
-  const res = {id:DB.nextReservationId++,customerId:currentUser.id,vehicleId:selVehicle.id,startDate:bkStart,endDate:bkEnd,totalAmount:total,status:'Active',paymentStatus:'Paid',pickupBranchId:pickId,returnBranchId:retId,returnKm:null,fuelLevel:null,createdAt:new Date().toISOString().split('T')[0]};
+  
+  const res = {
+    id: DB.nextReservationId++,
+    customerId: currentUser.id,
+    vehicleId: selVehicle.id,
+    startDate: bkStart,
+    endDate: bkEnd,
+    totalAmount: finalTotal,
+    status: 'Active',
+    paymentStatus: 'Paid',
+    pickupBranchId: pickId,
+    returnBranchId: retId,
+    returnKm: null,
+    fuelLevel: null,
+    createdAt: new Date().toISOString().split('T')[0]
+  };
+  
   DB.reservations.push(res);
-  DB.payments.push({id:DB.nextPaymentId++,reservationId:res.id,transactionId:'TXN'+Date.now(),paymentDate:res.createdAt,amount:total});
+  DB.payments.push({
+    id: DB.nextPaymentId++,
+    reservationId: res.id,
+    transactionId: 'TXN' + Date.now(),
+    paymentDate: res.createdAt,
+    amount: finalTotal
+  });
+  
   selVehicle.status = 'Rented';
-  addNotification(currentUser.id,res.id,'Email','Rezervasyon Onaylandı',`${selVehicle.brand} ${selVehicle.model} — ${formatDate(bkStart)}`);
+  addNotification(currentUser.id, res.id, 'Email', 'Rezervasyon Onaylandı', `${selVehicle.brand} ${selVehicle.model} — ${formatDate(bkStart)}`);
   saveDB();
   bkStep = 4; renderBk();
 }
@@ -255,23 +473,100 @@ function completePay() {
 // --- REZERVASYONLARIM ---
 function renderMyReservations() {
   const list = DB.reservations.filter(r=>r.customerId===currentUser.id).reverse();
+  const activeCount = list.filter(r=>r.status==='Active').length;
+  const completedCount = list.filter(r=>r.status==='Completed').length;
+  const totalSpent = list.filter(r=>r.paymentStatus==='Paid').reduce((s,r)=>s+r.totalAmount,0);
+
   const rows = list.map(r => {
     const v=getVehicleById(r.vehicleId), b=getBranchById(r.pickupBranchId);
+    if(v) enrichVehicleCatalog(v);
+    const imgHtml = v ? vehicleThumb(v, 'sm') : '<div class="no-img"></div>';
     return `<tr>
-      <td><span style="font-family:monospace;font-size:12px;color:var(--text2)">#${r.id}</span></td>
-      <td>${v?`<strong>${v.brand} ${v.model}</strong><br><span class="text-muted">${v.plate}</span>`:'—'}</td>
-      <td>${formatDate(r.startDate)} → ${formatDate(r.endDate)}</td>
-      <td>${b?.city||'—'}</td>
+      <td style="width:40px"><span style="font-family:monospace;font-size:12px;color:var(--text2)">#${r.id}</span></td>
+      <td style="width:280px">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div style="width:70px;flex-shrink:0;">${imgHtml}</div>
+          <div>
+            <strong>${v?v.brand+' '+v.model:'—'}</strong>
+            <div style="font-size:11px;color:var(--text3);margin-top:2px;letter-spacing:1px">${v?v.plate:'—'}</div>
+          </div>
+        </div>
+      </td>
+      <td>
+        <div style="font-size:13px;font-weight:600">${formatDate(r.startDate)}</div>
+        <div style="font-size:11px;color:var(--text2)">Alış</div>
+      </td>
+      <td>
+        <div style="font-size:13px;font-weight:600">${formatDate(r.endDate)}</div>
+        <div style="font-size:11px;color:var(--text2)">İade</div>
+      </td>
+      <td>
+        <div style="font-weight:600;font-size:13px">${b?.city||'—'}</div>
+        <div style="font-size:11px;color:var(--text2)">Şube</div>
+      </td>
       <td>${statusBadge(r.status)}</td>
-      <td><strong>${formatMoney(r.totalAmount)}</strong></td>
-      <td>${r.status==='Active'?`<button class="btn btn-danger btn-sm" onclick="cancelRes(${r.id})">İptal</button>`:''}</td>
+      <td style="font-weight:800;font-size:15px">${formatMoney(r.totalAmount)}</td>
+      <td style="text-align:right;">
+        <div style="display:flex;justify-content:flex-end;gap:6px;">
+          <button class="btn btn-ghost btn-sm" onclick="viewInvoiceFromList(${r.id})" style="padding:6px 12px;gap:4px;color:var(--accent);border:1px solid rgba(200,16,46,0.12);">📄 Fatura</button>
+          ${r.status==='Active'?`<button class="btn btn-danger btn-sm" onclick="cancelRes(${r.id})" style="padding:6px 12px">İptal Et</button>`:''}
+          ${r.status==='Completed'?`<button class="btn btn-ghost btn-sm" onclick="showPage('vehicleSearch')" style="padding:6px 12px">Tekrar Kirala</button>`:''}
+        </div>
+      </td>
     </tr>`;
-  }).join('')||`<tr><td colspan="7"><div class="empty"><div class="empty-ico">≡</div><h3>Rezervasyon bulunamadı</h3></div></td></tr>`;
-  const content=`<div class="card">
-    <div class="card-header"><div class="card-title">Tüm Rezervasyonlar</div><button class="btn btn-primary btn-sm" onclick="showPage('vehicleSearch')">+ Yeni Rezervasyon</button></div>
-    <div class="tbl-wrap"><table><thead><tr><th>ID</th><th>Araç</th><th>Tarih</th><th>Şube</th><th>Durum</th><th>Tutar</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-  </div>`;
-  return layout('Rezervasyonlarım','',content);
+  }).join('') || `<tr><td colspan="8"><div class="empty-premium">
+    <div class="empty-ico-lg">🚗</div>
+    <h3>Henüz bir seyahatiniz yok</h3>
+    <p>DriveFleet ayrıcalığıyla yola çıkmak için ilk rezervasyonunuzu oluşturun.</p>
+    <button class="btn btn-primary" onclick="showPage('vehicleSearch')">Araçları Keşfet</button>
+  </div></td></tr>`;
+
+  const content = `
+    <div class="page-hero">
+      <div class="page-hero-bg"></div>
+      <div class="page-hero-inner">
+        <h1 class="page-title-lg">Rezervasyon Yönetimi</h1>
+        <p class="page-subtitle">Geçmiş ve aktif kiralama işlemlerinizi detaylıca takip edin.</p>
+        
+        <div class="stats-inline premium-stats" style="margin-top:24px;">
+          <div class="stat-card">
+            <div class="stat-lbl">Aktif Kiralamalar</div>
+            <div class="stat-val" style="color:var(--accent)">${activeCount}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-lbl">Tamamlanan</div>
+            <div class="stat-val" style="color:var(--green)">${completedCount}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-lbl">Toplam Harcama</div>
+            <div class="stat-val">${formatMoney(totalSpent)}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-inset" style="margin-top:-32px;position:relative;z-index:10;">
+      <div class="card p-card">
+        <div class="card-header" style="border-bottom:none;padding-bottom:0;">
+          <div>
+            <div class="card-title" style="font-size:18px;">Tüm Seyahatlerim</div>
+            <div style="font-size:12px;color:var(--text2);margin-top:4px;">Kronolojik olarak listelenmektedir</div>
+          </div>
+          <button class="btn btn-primary" onclick="showPage('vehicleSearch')">+ Yeni Rezervasyon</button>
+        </div>
+        <div class="tbl-wrap" style="border:none;box-shadow:none;">
+          <table class="premium-table">
+            <thead>
+              <tr><th>KOD</th><th>ARAÇ DETAYI</th><th>ALIŞ</th><th>İADE</th><th>LOKASYON</th><th>DURUM</th><th>TUTAR</th><th></th></tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+  
+  return layout('Rezervasyonlarım', '', content, { wide: true });
 }
 
 function cancelRes(id) {
@@ -280,21 +575,142 @@ function cancelRes(id) {
   if(r){r.status='Cancelled';const v=getVehicleById(r.vehicleId);if(v&&v.status==='Rented')v.status='Available';saveDB();showPage('myReservations');}
 }
 
+function viewInvoiceFromList(resId) {
+  const res = DB.reservations.find(r => r.id === resId);
+  if (!res) return;
+  const v = getVehicleById(res.vehicleId);
+  if (!v) return;
+  
+  // Calculate historical tier
+  const myRes = DB.reservations.filter(r => r.customerId === currentUser.id);
+  const spent = myRes.filter(r => r.paymentStatus === 'Paid').reduce((s,r)=>s+r.totalAmount,0);
+  const tier = getLoyaltyTier(spent);
+  
+  const days = calcDays(res.startDate, res.endDate);
+  const baseTotal = v.dailyRate * days;
+  const discountAmount = baseTotal * tier.discount;
+  const finalTotal = res.totalAmount; 
+
+  const body = `
+    <div class="modal-header">
+      <div class="modal-title">Seyahat Faturası</div>
+      <button class="modal-close" onclick="closeModal('bkModal')">✕</button>
+    </div>
+    <div class="modal-body" style="background:#f8f9fb;padding:24px;">
+      <div class="invoice-box" id="printInvoice" style="background:white;border-radius:14px;padding:32px;box-shadow:0 4px 20px rgba(0,0,0,0.04);border:1px solid #eef0f4;position:relative;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px dashed #e2e8f0;padding-bottom:20px;margin-bottom:24px;">
+          <div>
+            <div style="font-size:20px;font-weight:900;color:var(--sidebar);display:flex;align-items:center;gap:6px;">
+              <span style="background:var(--accent);color:white;width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:14px;">🚗</span>
+              DriveFleet
+            </div>
+            <div style="font-size:11px;color:var(--text3);margin-top:4px;">Elektronik Kiralama Faturası</div>
+          </div>
+          <div style="text-align:right;">
+            <span style="font-size:10px;background:#def7ec;color:#03543f;font-weight:700;padding:4px 10px;border-radius:999px;display:inline-block;margin-bottom:6px;">ÖDENDİ</span>
+            <div style="font-family:monospace;font-size:13px;font-weight:700;color:var(--text2)">#RES-${res.id}</div>
+          </div>
+        </div>
+        
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;font-size:12px;margin-bottom:24px;color:var(--text2);">
+          <div>
+            <strong style="color:var(--text);display:block;margin-bottom:4px;">MÜŞTERİ</strong>
+            ${currentUser.firstName} ${currentUser.lastName}<br>
+            ${currentUser.email}<br>
+            VIP Durumu: <span style="font-weight:700;color:${tier.color}">${tier.name}</span>
+          </div>
+          <div>
+            <strong style="color:var(--text);display:block;margin-bottom:4px;">KİRALAMA DETAYI</strong>
+            Araç: <strong>${v.brand} ${v.model}</strong> (${v.plate})<br>
+            Alış Şubesi: ${getBranchById(res.pickupBranchId)?.name || 'Merkez Şube'}<br>
+            Süre: ${days} gün (${formatDate(res.startDate)} - ${formatDate(res.endDate)})
+          </div>
+        </div>
+        
+        <div style="border-top:1px solid #f1f3f5;border-bottom:1px solid #f1f3f5;padding:14px 0;margin-bottom:24px;font-size:13px;">
+          <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+            <span>Günlük Bedel (${days} Gün × ${formatMoney(v.dailyRate)})</span>
+            <span style="font-weight:600;">${formatMoney(baseTotal)}</span>
+          </div>
+          ${tier.discount > 0 ? `
+          <div style="display:flex;justify-content:space-between;margin-bottom:8px;color:var(--green);">
+            <span>VIP Privilege İndirimi (-%${tier.discount*100})</span>
+            <span>-${formatMoney(discountAmount)}</span>
+          </div>` : ''}
+          <div style="display:flex;justify-content:space-between;margin-bottom:8px;opacity:0.8;font-size:12px;">
+            <span>KDV (%20)</span>
+            <span>Dahildir</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-top:14px;padding-top:14px;border-top:1px dashed #e2e8f0;font-size:16px;font-weight:900;color:var(--sidebar);">
+            <span>GENEL TOPLAM</span>
+            <span style="color:var(--accent);font-size:18px;">${formatMoney(finalTotal)}</span>
+          </div>
+        </div>
+        
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div style="font-size:11px;color:var(--text3);max-width:240px;line-height:1.4;">
+            * Bu belge DriveFleet Kiralama Otomasyonu tarafından dijital olarak düzenlenmiştir. Teslimat anında barkod ile sorgulanabilir.
+          </div>
+          <div style="width:70px;height:70px;border:1px solid #e2e8f0;padding:4px;border-radius:6px;background:white;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,0.03);">
+            <div style="width:100%;height:100%;background:repeating-conic-gradient(from 0deg,#000 0deg 90deg,#fff 0deg 180deg) 0 0/14px 14px;filter:contrast(150%);"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer" style="background:white;">
+      <button class="btn btn-ghost" onclick="window.print()" style="gap:6px;">🖨️ Yazdır / PDF Kaydet</button>
+      <button class="btn btn-primary" onclick="closeModal('bkModal')">Kapat</button>
+    </div>`;
+    
+  document.getElementById('bkContent').innerHTML = body;
+  openModal('bkModal');
+}
+
 // --- BİLDİRİMLER ---
 function renderMyNotifications() {
   const notifs = DB.notifications.filter(n=>n.customerId===currentUser.id).reverse();
   const rows = notifs.map(n=>`<tr>
-    <td>${n.type==='Email'?'📧':'📱'}</td>
-    <td><strong>${n.subject}</strong></td>
-    <td style="font-size:12px;color:var(--text2);max-width:300px">${n.body}</td>
-    <td>${formatDate(n.createdAt)}</td>
-    <td><button class="btn btn-ghost btn-sm" onclick="markRead(${n.id})">✓ Okundu</button></td>
-  </tr>`).join('')||`<tr><td colspan="5"><div class="empty"><div class="empty-ico">◌</div><h3>Bildirim yok</h3></div></td></tr>`;
-  const content=`<div class="card">
-    <div class="card-header"><div class="card-title">Bildirimler</div></div>
-    <div class="tbl-wrap"><table><thead><tr><th>Tip</th><th>Konu</th><th>İçerik</th><th>Tarih</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-  </div>`;
-  return layout('Bildirimler','',content);
+    <td style="width:60px;text-align:center;">
+      <div style="width:36px;height:36px;background:var(--bg3);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;">
+        ${n.type==='Email'?'📧':'📱'}
+      </div>
+    </td>
+    <td>
+      <strong style="font-size:14px">${n.subject}</strong>
+      <div style="font-size:12px;color:var(--text2);margin-top:4px;">${n.body}</div>
+    </td>
+    <td style="text-align:right;">
+      <div style="font-size:12px;color:var(--text3);font-weight:600">${formatDate(n.createdAt)}</div>
+      <div style="margin-top:6px;">
+        <button class="btn btn-ghost btn-sm" onclick="markRead(${n.id})">✓ Okundu İşaretle</button>
+      </div>
+    </td>
+  </tr>`).join('')||`<tr><td colspan="3"><div class="empty-premium">
+    <div class="empty-ico-lg">📭</div>
+    <h3>Bildirim kutunuz boş</h3>
+    <p>Şu an için size ulaşan yeni bir mesaj veya sistem uyarısı bulunmamaktadır.</p>
+  </div></td></tr>`;
+
+  const content = `
+    <div class="page-hero">
+      <div class="page-hero-bg"></div>
+      <div class="page-hero-inner">
+        <h1 class="page-title-lg">Bildirimler</h1>
+        <p class="page-subtitle">Hesabınızla ilgili tüm önemli duyurular, onaylar ve kampanya mesajları.</p>
+      </div>
+    </div>
+    
+    <div class="section-inset" style="margin-top:-32px;position:relative;z-index:10;max-width:800px;margin-left:auto;margin-right:auto;">
+      <div class="card p-card">
+        <div class="tbl-wrap" style="border:none;box-shadow:none;">
+          <table class="premium-table">
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+  return layout('Bildirimler', '', content, { wide: true });
 }
 function markRead(id){const n=DB.notifications.find(x=>x.id===id);if(n){n.status='Read';saveDB();showPage('myNotifications');}}
 

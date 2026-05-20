@@ -199,6 +199,9 @@ function initPageUI(pageName) {
       document.getElementById('sBranch').value = bwPick.value;
     }
   }
+  if (typeof lazyLoadVehicleImages === 'function') {
+    setTimeout(lazyLoadVehicleImages, 400);
+  }
 }
 
 function customerPageWrap(innerHtml) {

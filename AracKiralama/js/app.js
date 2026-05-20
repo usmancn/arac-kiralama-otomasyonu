@@ -59,7 +59,10 @@ function showPage(name, params = {}) {
   const html = pages[name](params);
   app.innerHTML = html;
   app.querySelector('.content')?.classList.add('fade-in');
-  requestAnimationFrame(() => initPageUI(name));
+  requestAnimationFrame(() => {
+    initPageUI(name);
+    updateThemeButton();
+  });
 }
 
 // --- UI HELPERS ---
@@ -91,6 +94,7 @@ function vehicleThumb(v, size = 'md') {
   return `<div class="vehicle-photo vehicle-photo-${size}">
     <img src="${candidates[0]}" alt="${alt}" loading="lazy" decoding="async"
       referrerpolicy="no-referrer"
+      data-brand="${v.brand}" data-model="${v.model}"
       data-fallbacks="${fallbacks}" data-try="0"
       onerror="onVehicleImgError(this)"/>
     ${badge}
@@ -232,6 +236,15 @@ function sidebar() {
     </div>
     <nav class="sidebar-nav">${nav}</nav>
     <div class="sidebar-footer">
+      
+      <!-- TEMA DEĞİŞTİRİCİ BUTON -->
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; padding-top:12px; border-top:1px solid rgba(255,255,255,0.06);">
+        <span style="font-size:10px; text-transform:uppercase; letter-spacing:1px; color:rgba(255,255,255,0.4); font-weight:700;">Görünüm</span>
+        <button id="themeToggle" onclick="toggleTheme()" style="background:none; border:none; color:rgba(255,255,255,0.8); cursor:pointer; font-size:13px; display:flex; align-items:center; gap:6px; padding:0; outline:none; transition: color 0.15s; font-family:inherit;">
+          🌓 <span style="font-size:12px; font-weight:600;">Tema</span>
+        </button>
+      </div>
+
       <div class="user-card" onclick="currentRole==='Customer'?showPage('myProfile'):null">
         <div class="user-av">${av}</div>
         <div><div class="user-name">${nm}</div><div class="user-role">${roleLabel}</div></div>
@@ -297,11 +310,40 @@ function statusBadge(s) {
 
 // --- INIT ---
 function initApp() {
+  applySavedTheme();
   const app = document.getElementById('app');
   if (restoreSession()) {
     showPage(defaultPageForRole());
   } else {
     app.innerHTML = renderLoginPage();
-    requestAnimationFrame(() => initCarousels());
+    requestAnimationFrame(() => {
+      initCarousels();
+      updateThemeButton();
+    });
+  }
+}
+
+// ========== KOYU/AÇIK TEMA SİSTEMİ ==========
+function toggleTheme() {
+  const isDark = document.body.classList.toggle('dark-theme');
+  localStorage.setItem('theme', isDark ? 'dark' : 'light');
+  updateThemeButton();
+}
+
+function updateThemeButton() {
+  const btn = document.getElementById('themeToggle');
+  if (!btn) return;
+  const isDark = document.body.classList.contains('dark-theme');
+  btn.innerHTML = isDark 
+    ? `☀️ <span style="font-size:12px; font-weight:600; color:rgba(255,255,255,0.78);">Açık Tema</span>` 
+    : `🌙 <span style="font-size:12px; font-weight:600; color:rgba(255,255,255,0.78);">Koyu Tema</span>`;
+}
+
+function applySavedTheme() {
+  const saved = localStorage.getItem('theme');
+  if (saved === 'dark') {
+    document.body.classList.add('dark-theme');
+  } else {
+    document.body.classList.remove('dark-theme');
   }
 }

@@ -1,74 +1,102 @@
 // ============================================================
-// AUTH PAGES — LANDING + GİRİŞ
+// AUTH PAGES
 // ============================================================
 function renderLoginPage() {
-  const previewCars = DB.vehicles.filter(v => v.status === 'Available').slice(0, 6);
-  const carouselHtml = previewCars.map(v => {
-    enrichVehicleCatalog(v);
-    return `<div class="carousel-slide login-fleet-slide">
-      <div class="login-fleet-img">${vehicleThumb(v, 'sm')}</div>
-      <span>${v.brand} ${v.model}</span>
-      <strong>${formatMoney(v.dailyRate)}/gün</strong>
-    </div>`;
-  }).join('');
+  return `<div class="lp-root">
+    <div class="lp-hero">
+      <div class="lp-hero-content">
+        <div class="lp-brand">
+          <div class="lp-brand-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M5 11l1-4h12l1 4"/>
+              <path d="M4 11h16v5a1 1 0 01-1 1h-1a1 1 0 01-1-1v-1H7v1a1 1 0 01-1 1H5a1 1 0 01-1-1v-5z"/>
+              <circle cx="7.5" cy="15.5" r="1.5"/><circle cx="16.5" cy="15.5" r="1.5"/>
+            </svg>
+          </div>
+          <span class="lp-brand-name">DriveFleet</span>
+        </div>
+        <a href="#" class="lp-contact">Contact Support / İletişim</a>
+        <div class="lp-hero-body">
+          <div class="lp-hero-tag">Türkiye geneli araç kiralama</div>
+          <h1 class="lp-hero-h1">Yolculuğunuz<br>için doğru<br>araç burada</h1>
+          <p class="lp-hero-p">4 şehirde 500+ araçla günlük ve kurumsal kiralama.<br>Anında onay, şeffaf fiyatlandırma.</p>
+          <div class="lp-feat-list">
+            <div class="lp-feat"><span class="lp-feat-check">✓</span> Ücretsiz iptal — 24 saat öncesine kadar</div>
+            <div class="lp-feat"><span class="lp-feat-check">✓</span> Tüm araçlar tam sigortalı</div>
+            <div class="lp-feat"><span class="lp-feat-check">✓</span> 7/24 yol yardım hizmeti</div>
+          </div>
+        </div>
+        <div class="lp-stats-row">
+          <div class="lp-stat-item"><strong>500+</strong><span>Araç</span></div>
+          <div class="lp-stat-sep"></div>
+          <div class="lp-stat-item"><strong>4</strong><span>Şehir</span></div>
+          <div class="lp-stat-sep"></div>
+          <div class="lp-stat-item"><strong>50K+</strong><span>Müşteri</span></div>
+          <div class="lp-stat-sep"></div>
+          <div class="lp-stat-item"><strong>7/24</strong><span>Destek</span></div>
+        </div>
+      </div>
+    </div>
 
-  return `<div class="login-page login-page-public">
-    <section class="login-hero">
-      <div class="login-hero-inner">
-        <div class="login-hero-badge">Türkiye geneli araç kiralama</div>
-        <h1>DriveFleet</h1>
-        <p>Günlük ve kurumsal kiralama. Şeffaf fiyat, anında onay, dört şubede teslim.</p>
-        <ul class="login-hero-features">
-          <li>Ücretsiz iptal — 24 saat öncesine kadar</li>
-          <li>Geniş filo — ekonomiden premium segmente</li>
-          <li>Güvenli ödeme ve dijital sözleşme</li>
-        </ul>
-        <div class="login-hero-contact">0850 222 44 55</div>
-      </div>
-      <div class="login-hero-carousel-wrap">
-        <p class="login-hero-carousel-label">Filo önizleme</p>
-        <div class="carousel-viewport login-carousel" id="loginFleetCarousel">
-          <div class="carousel-track">${carouselHtml}</div>
-        </div>
-      </div>
-    </section>
-    <section class="login-panel">
-      <div class="login-wrap">
-        <div class="login-panel-head">
-          <h2>Müşteri veya personel girişi</h2>
-          <p>Rezervasyon ve operasyon paneline erişin</p>
-        </div>
-        <div class="login-card">
-          <div class="login-tabs">
-            <button class="login-tab active" id="tabCustomer" onclick="switchTab('Customer')">Müşteri</button>
-            <button class="login-tab" id="tabEmployee" onclick="switchTab('Employee')">Personel</button>
-            <button class="login-tab" id="tabAdmin" onclick="switchTab('Admin')">Yönetici</button>
+    <div class="lp-panel">
+      <div class="lp-form-wrap">
+        <div class="lp-form-logo">
+          <div class="lp-brand-icon sm">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M5 11l1-4h12l1 4"/>
+              <path d="M4 11h16v5a1 1 0 01-1 1h-1a1 1 0 01-1-1v-1H7v1a1 1 0 01-1 1H5a1 1 0 01-1-1v-5z"/>
+              <circle cx="7.5" cy="15.5" r="1.5"/><circle cx="16.5" cy="15.5" r="1.5"/>
+            </svg>
           </div>
-          <div class="login-err" id="loginErr"></div>
-          <div class="form-group">
-            <label class="form-label">E-posta</label>
-            <input class="form-control" type="email" id="loginEmail" placeholder="ornek@mail.com" autocomplete="username"/>
+          <span>DriveFleet</span>
+        </div>
+        <h2 class="lp-form-title">Hesabınıza giriş yapın</h2>
+        <p class="lp-form-sub">Rezervasyon ve yönetim panelinize erişin</p>
+
+        <div class="lp-tabs">
+          <button class="lp-tab active" id="tabCustomer" onclick="switchTab('Customer')">Müşteri</button>
+          <button class="lp-tab" id="tabEmployee" onclick="switchTab('Employee')">Personel</button>
+          <button class="lp-tab" id="tabAdmin" onclick="switchTab('Admin')">Yönetici</button>
+        </div>
+
+        <div class="lp-err" id="loginErr"></div>
+
+        <div class="lp-field">
+          <label class="lp-label">E-posta adresi</label>
+          <div class="lp-input-wrap">
+            <svg class="lp-input-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+            <input class="lp-input" type="email" id="loginEmail" placeholder="E-POSTA ADRESİ" autocomplete="username"/>
           </div>
-          <div class="form-group">
-            <label class="form-label">Şifre</label>
-            <input class="form-control" type="password" id="loginPw" placeholder="••••••" autocomplete="current-password"
+        </div>
+
+        <div class="lp-field">
+          <label class="lp-label">Şifre</label>
+          <div class="lp-input-wrap">
+            <svg class="lp-input-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+            <input class="lp-input" type="password" id="loginPw" placeholder="ŞİFRE" autocomplete="current-password"
               onkeydown="if(event.key==='Enter')doLogin()"/>
           </div>
-          <button class="btn btn-primary btn-block" onclick="doLogin()">Giriş Yap</button>
-          <div class="login-register" id="loginRegisterHint">
-            Hesabınız yok mu? <a href="#" onclick="openModal('registerModal');return false">Kayıt olun</a>
-          </div>
-          <details class="login-demo-details">
-            <summary>Demo giriş bilgileri</summary>
-            <div class="login-demo-grid">
-              <div><span>Müşteri</span>ahmet@mail.com / 123456</div>
-              <div><span>Personel</span>mehmet@arackiralama.com / emp123</div>
-              <div><span>Yönetici</span>admin@arackiralama.com / admin123</div>
-            </div>
-          </details>
         </div>
+
+        <button class="lp-btn" onclick="doLogin()">
+          Giriş Yap
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </button>
+
+        <div class="lp-register" id="loginRegisterHint">
+          Hesabınız yok mu? <a href="#" onclick="openModal('registerModal');return false">Ücretsiz kayıt olun →</a>
+        </div>
+
+        <details class="lp-demo">
+          <summary>Demo hesapları göster</summary>
+          <div class="lp-demo-grid">
+            <div><b>Müşteri:</b> ahmet@mail.com / 123456</div>
+            <div><b>Personel:</b> mehmet@arackiralama.com / emp123</div>
+            <div><b>Yönetici:</b> admin@arackiralama.com / admin123</div>
+          </div>
+        </details>
       </div>
-    </section>
+    </div>
     ${registerModal()}
   </div>`;
 }
@@ -76,7 +104,7 @@ function renderLoginPage() {
 let loginRole = 'Customer';
 function switchTab(role) {
   loginRole = role;
-  document.querySelectorAll('.login-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.lp-tab').forEach(t => t.classList.remove('active'));
   const tabId = role === 'Customer' ? 'tabCustomer' : role === 'Admin' ? 'tabAdmin' : 'tabEmployee';
   document.getElementById(tabId)?.classList.add('active');
   const hint = document.getElementById('loginRegisterHint');
@@ -92,9 +120,7 @@ function doLogin() {
     showPage(defaultPageForRole());
   } else {
     err.style.display = 'flex';
-    err.textContent = loginRole === 'Admin'
-      ? 'Yönetici girişi başarısız.'
-      : 'E-posta veya şifre hatalı.';
+    err.textContent = loginRole === 'Admin' ? 'Yönetici girişi başarısız.' : 'E-posta veya şifre hatalı.';
   }
 }
 
