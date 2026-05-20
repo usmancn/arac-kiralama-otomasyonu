@@ -1,42 +1,74 @@
 // ============================================================
-// AUTH PAGES
+// AUTH PAGES — LANDING + GİRİŞ
 // ============================================================
 function renderLoginPage() {
-  return `<div class="login-page">
-    <div class="login-wrap">
-      <div class="login-brand">
-        <div class="login-brand-icon">🚘</div>
-        <h1>DriveDesk</h1>
-        <p>Araç Kiralama Otomasyon Sistemi</p>
+  const previewCars = DB.vehicles.filter(v => v.status === 'Available').slice(0, 6);
+  const carouselHtml = previewCars.map(v => {
+    enrichVehicleCatalog(v);
+    return `<div class="carousel-slide login-fleet-slide">
+      <div class="login-fleet-img">${vehicleThumb(v, 'sm')}</div>
+      <span>${v.brand} ${v.model}</span>
+      <strong>${formatMoney(v.dailyRate)}/gün</strong>
+    </div>`;
+  }).join('');
+
+  return `<div class="login-page login-page-public">
+    <section class="login-hero">
+      <div class="login-hero-inner">
+        <div class="login-hero-badge">Türkiye geneli araç kiralama</div>
+        <h1>DriveFleet</h1>
+        <p>Günlük ve kurumsal kiralama. Şeffaf fiyat, anında onay, dört şubede teslim.</p>
+        <ul class="login-hero-features">
+          <li>Ücretsiz iptal — 24 saat öncesine kadar</li>
+          <li>Geniş filo — ekonomiden premium segmente</li>
+          <li>Güvenli ödeme ve dijital sözleşme</li>
+        </ul>
+        <div class="login-hero-contact">0850 222 44 55</div>
       </div>
-      <div class="login-card">
-        <div class="login-tabs">
-          <button class="login-tab active" id="tabCustomer" onclick="switchTab('Customer')">Müşteri Girişi</button>
-          <button class="login-tab" id="tabEmployee" onclick="switchTab('Employee')">Personel / Admin</button>
-        </div>
-        <div class="login-err" id="loginErr"></div>
-        <div class="form-group">
-          <label class="form-label">E-posta Adresi</label>
-          <input class="form-control" type="email" id="loginEmail" placeholder="ornek@mail.com"/>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Şifre</label>
-          <input class="form-control" type="password" id="loginPw" placeholder="••••••"
-            onkeydown="if(event.key==='Enter')doLogin()"/>
-        </div>
-        <button class="btn btn-primary" style="width:100%;justify-content:center;padding:10px;"
-          onclick="doLogin()">Giriş Yap →</button>
-        <div class="login-register">
-          Hesabınız yok mu? <a href="#" onclick="openModal('registerModal')">Kayıt Ol</a>
-        </div>
-        <div class="login-demo">
-          <strong>Demo Hesaplar</strong>
-          Müşteri: ahmet@mail.com / 123456<br>
-          Personel: mehmet@arackiralama.com / emp123<br>
-          Admin: admin@arackiralama.com / admin123
+      <div class="login-hero-carousel-wrap">
+        <p class="login-hero-carousel-label">Filo önizleme</p>
+        <div class="carousel-viewport login-carousel" id="loginFleetCarousel">
+          <div class="carousel-track">${carouselHtml}</div>
         </div>
       </div>
-    </div>
+    </section>
+    <section class="login-panel">
+      <div class="login-wrap">
+        <div class="login-panel-head">
+          <h2>Müşteri veya personel girişi</h2>
+          <p>Rezervasyon ve operasyon paneline erişin</p>
+        </div>
+        <div class="login-card">
+          <div class="login-tabs">
+            <button class="login-tab active" id="tabCustomer" onclick="switchTab('Customer')">Müşteri</button>
+            <button class="login-tab" id="tabEmployee" onclick="switchTab('Employee')">Personel</button>
+            <button class="login-tab" id="tabAdmin" onclick="switchTab('Admin')">Yönetici</button>
+          </div>
+          <div class="login-err" id="loginErr"></div>
+          <div class="form-group">
+            <label class="form-label">E-posta</label>
+            <input class="form-control" type="email" id="loginEmail" placeholder="ornek@mail.com" autocomplete="username"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Şifre</label>
+            <input class="form-control" type="password" id="loginPw" placeholder="••••••" autocomplete="current-password"
+              onkeydown="if(event.key==='Enter')doLogin()"/>
+          </div>
+          <button class="btn btn-primary btn-block" onclick="doLogin()">Giriş Yap</button>
+          <div class="login-register" id="loginRegisterHint">
+            Hesabınız yok mu? <a href="#" onclick="openModal('registerModal');return false">Kayıt olun</a>
+          </div>
+          <details class="login-demo-details">
+            <summary>Demo giriş bilgileri</summary>
+            <div class="login-demo-grid">
+              <div><span>Müşteri</span>ahmet@mail.com / 123456</div>
+              <div><span>Personel</span>mehmet@arackiralama.com / emp123</div>
+              <div><span>Yönetici</span>admin@arackiralama.com / admin123</div>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
     ${registerModal()}
   </div>`;
 }
@@ -45,7 +77,10 @@ let loginRole = 'Customer';
 function switchTab(role) {
   loginRole = role;
   document.querySelectorAll('.login-tab').forEach(t => t.classList.remove('active'));
-  document.getElementById('tab' + role).classList.add('active');
+  const tabId = role === 'Customer' ? 'tabCustomer' : role === 'Admin' ? 'tabAdmin' : 'tabEmployee';
+  document.getElementById(tabId)?.classList.add('active');
+  const hint = document.getElementById('loginRegisterHint');
+  if (hint) hint.style.display = role === 'Customer' ? 'block' : 'none';
 }
 
 function doLogin() {
@@ -54,12 +89,12 @@ function doLogin() {
   const err   = document.getElementById('loginErr');
   if (!email || !pw) { err.style.display='flex'; err.textContent='E-posta ve şifre gerekli.'; return; }
   if (login(email, pw, loginRole)) {
-    const def = currentRole === 'Customer' ? 'customerDashboard'
-      : currentRole === 'Employee' ? 'empDashboard' : 'adminDashboard';
-    showPage(def);
+    showPage(defaultPageForRole());
   } else {
     err.style.display = 'flex';
-    err.textContent = 'E-posta veya şifre hatalı.';
+    err.textContent = loginRole === 'Admin'
+      ? 'Yönetici girişi başarısız.'
+      : 'E-posta veya şifre hatalı.';
   }
 }
 

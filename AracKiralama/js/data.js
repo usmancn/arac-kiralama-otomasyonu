@@ -23,16 +23,16 @@ const SEED_DATA = {
   ],
 
   vehicles: [
-    { id: 1,  plate: "34ABC123", brand: "Renault",    model: "Clio",      year: 2022, category: "Economy", dailyRate: 750,  status: "Available",   branchId: 1, km: 45000, fuelType: "Benzin", seats: 5, image: "🚗" },
-    { id: 2,  plate: "34XYZ456", brand: "Volkswagen", model: "Passat",    year: 2023, category: "Comfort", dailyRate: 1200, status: "Available",   branchId: 1, km: 22000, fuelType: "Dizel",  seats: 5, image: "🚙" },
-    { id: 3,  plate: "06DEF789", brand: "Toyota",     model: "RAV4",      year: 2023, category: "SUV",     dailyRate: 1800, status: "Rented",      branchId: 2, km: 15000, fuelType: "Hibrit", seats: 5, image: "🚕" },
-    { id: 4,  plate: "06GHI012", brand: "BMW",        model: "5 Serisi",  year: 2024, category: "Premium", dailyRate: 3500, status: "Available",   branchId: 2, km: 8000,  fuelType: "Benzin", seats: 5, image: "🏎️" },
-    { id: 5,  plate: "35JKL345", brand: "Ford",       model: "Focus",     year: 2022, category: "Economy", dailyRate: 800,  status: "Maintenance", branchId: 3, km: 60000, fuelType: "Benzin", seats: 5, image: "🚗" },
-    { id: 6,  plate: "35MNO678", brand: "Mercedes",   model: "E200",      year: 2024, category: "Premium", dailyRate: 4200, status: "Available",   branchId: 3, km: 5000,  fuelType: "Benzin", seats: 5, image: "🏎️" },
-    { id: 7,  plate: "34PQR901", brand: "Hyundai",    model: "Tucson",    year: 2023, category: "SUV",     dailyRate: 1650, status: "Available",   branchId: 1, km: 18000, fuelType: "Dizel",  seats: 5, image: "🚕" },
-    { id: 8,  plate: "06STU234", brand: "Skoda",      model: "Octavia",   year: 2022, category: "Comfort", dailyRate: 1100, status: "Available",   branchId: 2, km: 35000, fuelType: "Dizel",  seats: 5, image: "🚙" },
-    { id: 9,  plate: "16VWX567", brand: "Fiat",       model: "Egea",      year: 2023, category: "Economy", dailyRate: 700,  status: "Available",   branchId: 4, km: 28000, fuelType: "Benzin", seats: 5, image: "🚗" },
-    { id: 10, plate: "16YZA890", brand: "Audi",       model: "A6",        year: 2024, category: "Premium", dailyRate: 4800, status: "Available",   branchId: 4, km: 3000,  fuelType: "Dizel",  seats: 5, image: "🏎️" }
+    { id: 1,  plate: "34ABC123", brand: "Renault",    model: "Clio",      year: 2022, category: "Economy", dailyRate: 750,  status: "Available",   branchId: 1, km: 45000, fuelType: "Benzin", seats: 5 },
+    { id: 2,  plate: "34XYZ456", brand: "Volkswagen", model: "Passat",    year: 2023, category: "Comfort", dailyRate: 1200, status: "Available",   branchId: 1, km: 22000, fuelType: "Dizel",  seats: 5 },
+    { id: 3,  plate: "06DEF789", brand: "Toyota",     model: "RAV4",      year: 2023, category: "SUV",     dailyRate: 1800, status: "Rented",      branchId: 2, km: 15000, fuelType: "Hibrit", seats: 5 },
+    { id: 4,  plate: "06GHI012", brand: "BMW",        model: "5 Serisi",  year: 2024, category: "Premium", dailyRate: 3500, status: "Available",   branchId: 2, km: 8000,  fuelType: "Benzin", seats: 5 },
+    { id: 5,  plate: "35JKL345", brand: "Ford",       model: "Focus",     year: 2022, category: "Economy", dailyRate: 800,  status: "Maintenance", branchId: 3, km: 60000, fuelType: "Benzin", seats: 5 },
+    { id: 6,  plate: "35MNO678", brand: "Mercedes",   model: "E200",      year: 2024, category: "Premium", dailyRate: 4200, status: "Available",   branchId: 3, km: 5000,  fuelType: "Benzin", seats: 5 },
+    { id: 7,  plate: "34PQR901", brand: "Hyundai",    model: "Tucson",    year: 2023, category: "SUV",     dailyRate: 1650, status: "Available",   branchId: 1, km: 18000, fuelType: "Dizel",  seats: 5 },
+    { id: 8,  plate: "06STU234", brand: "Skoda",      model: "Octavia",   year: 2022, category: "Comfort", dailyRate: 1100, status: "Available",   branchId: 2, km: 35000, fuelType: "Dizel",  seats: 5 },
+    { id: 9,  plate: "16VWX567", brand: "Fiat",       model: "Egea",      year: 2023, category: "Economy", dailyRate: 700,  status: "Available",   branchId: 4, km: 28000, fuelType: "Benzin", seats: 5 },
+    { id: 10, plate: "16YZA890", brand: "Audi",       model: "A6",        year: 2024, category: "Premium", dailyRate: 4800, status: "Available",   branchId: 4, km: 3000,  fuelType: "Dizel",  seats: 5 }
   ],
 
   reservations: [
@@ -72,7 +72,8 @@ const DB = JSON.parse(JSON.stringify(SEED_DATA)); // derin kopya
 // ========== KAYDET / YÜKLE ==========
 function saveDB() {
   try {
-    localStorage.setItem('aracKiralamaDB_v2', JSON.stringify(DB));
+    localStorage.setItem('aracKiralamaDB_v3', JSON.stringify(DB));
+    localStorage.removeItem('aracKiralamaDB_v2');
   } catch(e) {
     console.warn('localStorage yazılamadı:', e);
   }
@@ -80,20 +81,45 @@ function saveDB() {
 
 function loadDB() {
   try {
-    const saved = localStorage.getItem('aracKiralamaDB_v2');
+    let saved = localStorage.getItem('aracKiralamaDB_v3');
+    if (!saved) saved = localStorage.getItem('aracKiralamaDB_v2');
     if (saved) {
       const parsed = JSON.parse(saved);
       Object.keys(parsed).forEach(k => { DB[k] = parsed[k]; });
+      migrateDB();
+    } else {
+      migrateDB();
     }
   } catch(e) {
     console.warn('localStorage okunamadı, seed data kullanılıyor.');
   }
 }
 
+function migrateDB() {
+  const seedAdmin = SEED_DATA.employees.find(e => e.role === 'Admin');
+  if (seedAdmin && !DB.employees.some(e => e.email === seedAdmin.email)) {
+    DB.employees.push(JSON.parse(JSON.stringify(seedAdmin)));
+  }
+  DB.employees.forEach(e => {
+    if (e.role === 'Admin' && e.email === 'admin@arackiralama.com' && !e.passwordHash) {
+      e.passwordHash = 'admin123';
+    }
+  });
+  ['nextCustomerId', 'nextReservationId', 'nextPaymentId', 'nextDamageReportId', 'nextNotificationId'].forEach(k => {
+    if (DB[k] == null) DB[k] = SEED_DATA[k];
+  });
+  if (typeof mergeVehiclesFromSeed === 'function') mergeVehiclesFromSeed();
+  else if (typeof applyCatalogToAllVehicles === 'function') applyCatalogToAllVehicles();
+  saveDB();
+}
+
 function resetDB() {
   if (!confirm('Tüm veriler sıfırlanacak ve başlangıç verilerine dönülecek. Emin misiniz?')) return;
   localStorage.removeItem('aracKiralamaDB_v2');
+  localStorage.removeItem('aracKiralamaDB_v3');
   Object.keys(SEED_DATA).forEach(k => { DB[k] = JSON.parse(JSON.stringify(SEED_DATA[k])); });
+  if (typeof mergeVehiclesFromSeed === 'function') mergeVehiclesFromSeed();
+  saveDB();
   alert('Veritabanı sıfırlandı!');
   location.reload();
 }
@@ -113,7 +139,10 @@ function exportCSV(tableName) {
 }
 
 // ========== SORGU YARDIMCILARI ==========
-function getVehicleById(id)     { return DB.vehicles.find(v => v.id === parseInt(id)); }
+function getVehicleById(id) {
+  const v = DB.vehicles.find(x => x.id === parseInt(id));
+  return v && typeof enrichVehicleCatalog === 'function' ? enrichVehicleCatalog(v) : v;
+}
 function getBranchById(id)      { return DB.branches.find(b => b.id === parseInt(id)); }
 function getCustomerById(id)    { return DB.customers.find(c => c.id === parseInt(id)); }
 function getReservationById(id) { return DB.reservations.find(r => r.id === parseInt(id)); }
@@ -185,6 +214,4 @@ function getDBStats() {
   };
 }
 
-// ========== BAŞLAT ==========
-loadDB();
-console.log('✅ Araç Kiralama DB yüklendi:', getDBStats());
+// loadDB() — vehicle-catalog.js yüklendikten sonra çağrılır

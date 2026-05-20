@@ -20,61 +20,73 @@ function renderCustomerDashboard() {
     </tr>`;
   }).join('') || `<tr><td colspan="5"><div class="empty"><div class="empty-ico">📋</div><h3>Henüz rezervasyon yok</h3></div></td></tr>`;
 
-  const content = `
-    <div class="stats">
-      <div class="stat"><div class="stat-ico si-blue">🚗</div><div><div class="stat-val">${avail}</div><div class="stat-lbl">Müsait Araç</div></div></div>
-      <div class="stat"><div class="stat-ico si-green">▷</div><div><div class="stat-val">${active}</div><div class="stat-lbl">Aktif Kiralama</div></div></div>
-      <div class="stat"><div class="stat-ico si-yellow">✓</div><div><div class="stat-val">${done}</div><div class="stat-lbl">Tamamlanan</div></div></div>
-      <div class="stat"><div class="stat-ico si-purple">₺</div><div><div class="stat-val">${formatMoney(spent)}</div><div class="stat-lbl">Toplam Harcama</div></div></div>
-    </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px;">
-      <div class="card" style="cursor:pointer;border-color:rgba(31,111,235,.25);background:rgba(31,111,235,.04);" onclick="showPage('vehicleSearch')">
-        <div style="font-size:28px;margin-bottom:10px;">◎</div>
-        <div style="font-size:15px;font-weight:700;margin-bottom:4px;">Araç Ara & Kirala</div>
-        <div style="font-size:12px;color:var(--text2);">Tarih ve konum seçerek uygun araçları listeleyin</div>
+  const featured = DB.vehicles.filter(v => v.status === 'Available').slice(0, 8);
+  const premium = DB.vehicles.filter(v => v.category === 'Premium' && v.status === 'Available');
+
+  const content = customerPageWrap(`
+    <section class="site-hero">
+      <div class="site-hero-bg"></div>
+      <div class="site-hero-inner">
+        <h1>Merhaba ${currentUser.firstName}, yolculuğunuza araç seçin</h1>
+        <p>Alış ve iade bilgilerinizi girin; müsait filoyu anında listeleyin.</p>
+        ${bookingWidgetHtml({ btnLabel: 'Müsait Araçları Göster', onResults: false })}
       </div>
-      <div class="card" style="cursor:pointer;border-color:rgba(63,185,80,.25);background:rgba(63,185,80,.04);" onclick="showPage('myReservations')">
-        <div style="font-size:28px;margin-bottom:10px;">≡</div>
-        <div style="font-size:15px;font-weight:700;margin-bottom:4px;">Rezervasyonlarım</div>
-        <div style="font-size:12px;color:var(--text2);">Mevcut ve geçmiş kiralamalarınızı görüntüleyin</div>
+    </section>
+    ${promoStripHtml()}
+    ${featuredFleetCarouselHtml(featured, 'Öne çıkan araçlar', `${avail} müsait araç — kaydırarak inceleyin`)}
+    ${campaignsCarouselHtml()}
+    ${featuredFleetCarouselHtml(premium.length ? premium : featured.slice(0, 4), 'Premium & SUV', 'Konforlu segmentte öne çıkan modeller')}
+    ${whyUsCarouselHtml()}
+    <section class="section-block section-inset">
+      <div class="stats stats-inline">
+        <div class="stat"><div class="stat-ico si-green">${navIcon('list')}</div><div><div class="stat-val">${active}</div><div class="stat-lbl">Aktif kiralama</div></div></div>
+        <div class="stat"><div class="stat-ico si-yellow">${navIcon('chart')}</div><div><div class="stat-val">${done}</div><div class="stat-lbl">Tamamlanan</div></div></div>
+        <div class="stat"><div class="stat-ico si-purple">${navIcon('pay')}</div><div><div class="stat-val">${formatMoney(spent)}</div><div class="stat-lbl">Toplam harcama</div></div></div>
       </div>
-    </div>
-    <div class="card">
-      <div class="card-header">
-        <div><div class="card-title">Son İşlemler</div></div>
-        <button class="btn btn-ghost btn-sm" onclick="showPage('myReservations')">Tümünü Gör →</button>
+      <div class="card">
+        <div class="card-header">
+          <div><div class="card-title">Son rezervasyonlarınız</div><div class="card-sub">Hızlı erişim</div></div>
+          <button class="btn btn-ghost btn-sm" onclick="showPage('myReservations')">Tümü</button>
+        </div>
+        <div class="tbl-wrap"><table><thead><tr><th>ID</th><th>Araç</th><th>Tarih</th><th>Durum</th><th>Tutar</th></tr></thead>
+        <tbody>${recentRows}</tbody></table></div>
       </div>
-      <div class="tbl-wrap"><table><thead><tr><th>ID</th><th>Araç</th><th>Tarih</th><th>Durum</th><th>Tutar</th></tr></thead>
-      <tbody>${recentRows}</tbody></table></div>
-    </div>`;
-  return layout(`Merhaba, ${currentUser.firstName}`, `${new Date().toLocaleDateString('tr-TR',{weekday:'long',year:'numeric',month:'long',day:'numeric'})}`, content);
+    </section>
+  `);
+  return layout('Ana Sayfa', 'Araç kiralama ve filo', content, { wide: true });
 }
 
 // --- ARAÇ ARAMA ---
 let srchResults = [], selVehicle = null, bkStep = 1, bkStart = '', bkEnd = '';
 
 function renderVehicleSearch() {
-  const brOpts = DB.branches.map(b=>`<option value="${b.id}">${b.name}</option>`).join('');
-  const catOpts = ['all','Economy','Comfort','SUV','Premium'].map(c=>`<option value="${c}">${c==='all'?'Tüm Kategoriler':c}</option>`).join('');
-  const today = new Date().toISOString().split('T')[0];
-  const d3    = new Date(Date.now()+86400000*3).toISOString().split('T')[0];
-
-  const content = `
-    <div class="card" style="margin-bottom:16px;">
-      <div class="card-title" style="margin-bottom:14px;">Arama Kriterleri</div>
-      <div class="form-row">
-        <div class="form-group"><label class="form-label">Alış Tarihi</label><input class="form-control" type="date" id="sStart" value="${today}"/></div>
-        <div class="form-group"><label class="form-label">İade Tarihi</label><input class="form-control" type="date" id="sEnd" value="${d3}"/></div>
+  const content = customerPageWrap(`
+    <section class="search-hero-bar">
+      ${bookingWidgetHtml({ useSearchIds: true, showCategory: true, onResults: true, btnLabel: 'Ara' })}
+    </section>
+    <section class="section-block section-inset">
+      <input type="hidden" id="sCat" value="all"/>
+      <div class="category-scroll">
+        <button type="button" class="cat-pill active" data-cat="all" onclick="filterCatPill(this)">Tümü</button>
+        <button type="button" class="cat-pill" data-cat="Economy" onclick="filterCatPill(this)">Ekonomi</button>
+        <button type="button" class="cat-pill" data-cat="Comfort" onclick="filterCatPill(this)">Konfor</button>
+        <button type="button" class="cat-pill" data-cat="SUV" onclick="filterCatPill(this)">SUV</button>
+        <button type="button" class="cat-pill" data-cat="Premium" onclick="filterCatPill(this)">Premium</button>
       </div>
-      <div class="form-row">
-        <div class="form-group"><label class="form-label">Şube</label><select class="form-control" id="sBranch"><option value="">Tüm Şubeler</option>${brOpts}</select></div>
-        <div class="form-group"><label class="form-label">Kategori</label><select class="form-control" id="sCat">${catOpts}</select></div>
-      </div>
-      <button class="btn btn-primary" onclick="doSearch()">Araçları Listele →</button>
-    </div>
+    </section>
     <div id="srchOut"></div>
-    <div class="modal-overlay" id="bkModal"><div class="modal"><div id="bkContent"></div></div></div>`;
-  return layout('Araç Ara', 'Tarih ve şube seçerek müsait araçları listeleyin', content);
+    <div class="modal-overlay" id="bkModal"><div class="modal modal-lg"><div id="bkContent"></div></div></div>
+  `);
+  return layout('Araç Kirala', 'Tarih ve lokasyon seçin', content, { wide: true });
+}
+
+function filterCatPill(btn) {
+  document.querySelectorAll('.cat-pill').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const cat = btn.dataset.cat;
+  const sel = document.getElementById('sCat');
+  if (sel) sel.value = cat;
+  if (document.getElementById('srchOut')?.innerHTML) doSearch();
 }
 
 function doSearch() {
@@ -90,24 +102,35 @@ function doSearch() {
     out.innerHTML = `<div class="empty"><div class="empty-ico">🚗</div><h3>Uygun araç bulunamadı</h3><p>Farklı tarih veya şube deneyin</p></div>`;
     return;
   }
-  out.innerHTML = `<div style="font-size:12px;color:var(--text2);margin-bottom:12px;">${srchResults.length} araç bulundu · ${days} gün</div>
-    <div class="vehicle-grid">${srchResults.map(v=>vCard(v,days)).join('')}</div>`;
+  const slides = srchResults.map(v => fleetCarouselCard(v, `openBkFromSearch(${v.id})`)).join('');
+  out.innerHTML = `
+    <p class="results-count">${srchResults.length} araç bulundu · ${days} gün</p>
+    ${carouselSection('searchResultsCarousel', 'Müsait araçlar', 'Kaydırarak karşılaştırın', slides)}
+    <section class="section-block section-inset">
+      <h3 class="section-title-sm">Liste görünümü</h3>
+      <div class="vehicle-grid">${srchResults.map(v => vCard(v, days)).join('')}</div>
+    </section>`;
+  requestAnimationFrame(() => initCarousels());
+}
+
+function openBkFromSearch(vid) {
+  bkStart = document.getElementById('sStart')?.value || bkStart;
+  bkEnd = document.getElementById('sEnd')?.value || bkEnd;
+  openBk(vid);
 }
 
 function vCard(v, days) {
   const b = getBranchById(v.branchId);
+  enrichVehicleCatalog(v);
   return `<div class="v-card" onclick="openBk(${v.id})">
-    <div class="v-emoji">${v.image}</div>
-    <div class="v-name">${v.brand} ${v.model}</div>
-    <div class="v-plate" style="margin-bottom:8px;">${v.plate} · ${v.year} · ${statusBadge(v.category)}</div>
-    <div class="v-specs">
-      <div class="v-spec">⛽ ${v.fuelType}</div>
-      <div class="v-spec">💺 ${v.seats} kişi</div>
-      <div class="v-spec">📍 ${b?.city}</div>
-    </div>
+    ${vehicleThumb(v)}
+    ${vehicleTitleHtml(v)}
+    <div class="v-plate">${v.plate} · ${v.year} · ${b?.city || '—'}</div>
+    ${vehicleSpecsHtml(v, true)}
+    ${vehicleFeaturesHtml(v, 2)}
     <div class="v-foot">
       <div><div class="v-price">${formatMoney(v.dailyRate)}</div><div class="v-price-lbl">/ gün</div></div>
-      <div style="text-align:right"><div class="v-total">${formatMoney(v.dailyRate*days)}</div><div class="v-price-lbl">toplam</div></div>
+      <div style="text-align:right"><div class="v-total">${formatMoney(v.dailyRate*days)}</div><div class="v-price-lbl">${days} gün toplam</div></div>
     </div>
   </div>`;
 }
@@ -137,18 +160,20 @@ function renderBk() {
     body = `
       <div class="modal-header"><div class="modal-title">Araç Detayı</div><button class="modal-close" onclick="closeModal('bkModal')">✕</button></div>
       ${stepsHtml}
-      <div class="modal-body">
-        <div style="text-align:center;font-size:52px;margin:8px 0">${v.image}</div>
-        <div style="text-align:center;margin-bottom:16px">
-          <div style="font-size:18px;font-weight:800">${v.brand} ${v.model}</div>
-          <div style="margin-top:6px">${statusBadge(v.category)} ${statusBadge(v.status)}</div>
+      <div class="modal-body vehicle-detail-modal">
+        ${vehicleThumb(v, 'lg')}
+        <div class="vehicle-detail-head">
+          ${vehicleTitleHtml(v)}
+          <div class="vehicle-detail-badges">${statusBadge(v.category)} ${statusBadge(v.status)}</div>
+        </div>
+        ${vehicleSpecsHtml(v)}
+        <div class="vehicle-detail-section">
+          <div class="vehicle-detail-section-title">Donanım & güvenlik</div>
+          ${vehicleFeaturesHtml(v)}
         </div>
         <div class="d-row"><span class="d-key">Plaka</span><span class="d-val" style="font-family:monospace">${v.plate}</span></div>
-        <div class="d-row"><span class="d-key">Yıl</span><span class="d-val">${v.year}</span></div>
-        <div class="d-row"><span class="d-key">Yakıt</span><span class="d-val">${v.fuelType}</span></div>
-        <div class="d-row"><span class="d-key">Kilometre</span><span class="d-val">${v.km.toLocaleString('tr-TR')} km</span></div>
         <div class="d-row"><span class="d-key">Şube</span><span class="d-val">${b?.name}</span></div>
-        <div class="d-row"><span class="d-key">Günlük Ücret</span><span class="d-val" style="color:var(--accent2)">${formatMoney(v.dailyRate)}</span></div>
+        <div class="d-row"><span class="d-key">Günlük ücret</span><span class="d-val" style="color:var(--accent);font-weight:700">${formatMoney(v.dailyRate)}</span></div>
       </div>
       <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('bkModal')">İptal</button><button class="btn btn-primary" onclick="bkStep=2;renderBk()">Devam →</button></div>`;
   } else if (bkStep === 2) {
@@ -234,7 +259,7 @@ function renderMyReservations() {
     const v=getVehicleById(r.vehicleId), b=getBranchById(r.pickupBranchId);
     return `<tr>
       <td><span style="font-family:monospace;font-size:12px;color:var(--text2)">#${r.id}</span></td>
-      <td>${v?`${v.image} <strong>${v.brand} ${v.model}</strong>`:'—'}</td>
+      <td>${v?`<strong>${v.brand} ${v.model}</strong><br><span class="text-muted">${v.plate}</span>`:'—'}</td>
       <td>${formatDate(r.startDate)} → ${formatDate(r.endDate)}</td>
       <td>${b?.city||'—'}</td>
       <td>${statusBadge(r.status)}</td>

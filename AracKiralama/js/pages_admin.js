@@ -14,21 +14,21 @@ function renderAdminDashboard() {
   </div>`).join('');
 
   const content=`
-    <div class="stats-grid">
-      <div class="stat-card"><div class="stat-icon blue">🚗</div><div><div class="stat-value">${DB.vehicles.length}</div><div class="stat-label">Toplam Araç</div></div></div>
-      <div class="stat-card"><div class="stat-icon green">✅</div><div><div class="stat-value">${availVeh}</div><div class="stat-label">Müsait Araç</div></div></div>
-      <div class="stat-card"><div class="stat-icon amber">📋</div><div><div class="stat-value">${activeRes}</div><div class="stat-label">Aktif Rezervasyon</div></div></div>
-      <div class="stat-card"><div class="stat-icon red">👥</div><div><div class="stat-value">${DB.customers.length}</div><div class="stat-label">Müşteri</div></div></div>
-      <div class="stat-card"><div class="stat-icon purple">💰</div><div><div class="stat-value">${formatMoney(totalRev)}</div><div class="stat-label">Toplam Gelir</div></div></div>
-      <div class="stat-card"><div class="stat-icon blue">🏢</div><div><div class="stat-value">${DB.branches.length}</div><div class="stat-label">Şube</div></div></div>
+    <div class="stats">
+      <div class="stat"><div class="stat-ico si-blue">${navIcon('car')}</div><div><div class="stat-val">${DB.vehicles.length}</div><div class="stat-lbl">Toplam Araç</div></div></div>
+      <div class="stat"><div class="stat-ico si-green">${navIcon('list')}</div><div><div class="stat-val">${availVeh}</div><div class="stat-lbl">Müsait Araç</div></div></div>
+      <div class="stat"><div class="stat-ico si-yellow">${navIcon('chart')}</div><div><div class="stat-val">${activeRes}</div><div class="stat-lbl">Aktif Rezervasyon</div></div></div>
+      <div class="stat"><div class="stat-ico si-purple">${navIcon('user')}</div><div><div class="stat-val">${DB.customers.length}</div><div class="stat-lbl">Müşteri</div></div></div>
+      <div class="stat"><div class="stat-ico si-cyan">${navIcon('pay')}</div><div><div class="stat-val">${formatMoney(totalRev)}</div><div class="stat-lbl">Toplam Gelir</div></div></div>
+      <div class="stat"><div class="stat-ico si-blue">${navIcon('branch')}</div><div><div class="stat-val">${DB.branches.length}</div><div class="stat-lbl">Şube</div></div></div>
     </div>
     <div style="display:grid;grid-template-columns:2fr 1fr;gap:20px;">
       <div class="card">
-        <div class="card-header"><div class="card-title">📈 Aylık Gelir</div></div>
+        <div class="card-header"><div class="card-title">Aylık Gelir</div></div>
         <div style="display:flex;align-items:flex-end;gap:6px;height:100px;padding:8px;">${bars}</div>
       </div>
       <div class="card">
-        <div class="card-header"><div class="card-title">🚗 Araç Durumları</div></div>
+        <div class="card-header"><div class="card-title">Araç Durumları</div></div>
         ${['Available','Rented','Maintenance'].map(s=>{
           const cnt=DB.vehicles.filter(v=>v.status===s).length;
           const pct=Math.round(cnt/DB.vehicles.length*100);
@@ -39,7 +39,7 @@ function renderAdminDashboard() {
         }).join('')}
       </div>
     </div>`;
-  return appLayout(`<div class="page-title">📊 Yönetici Paneli</div>`,content);
+  return appLayout('Yönetici Paneli', content, 'Filo ve operasyon özeti');
 }
 
 // ========== ADMİN ARAÇLAR ==========
@@ -47,7 +47,7 @@ function renderAdminVehicles(){
   const rows=DB.vehicles.map(v=>{
     const b=getBranchById(v.branchId);
     return `<tr>
-      <td>${v.image} <strong>${v.brand} ${v.model}</strong></td>
+      <td><div class="table-vehicle">${vehicleThumb(v, 'sm')}<div><strong>${v.brand} ${v.model}</strong><br><span class="text-muted">${v.trim || ''}</span></div></div></td>
       <td>${v.plate}</td>
       <td>${v.year}</td>
       <td>${statusBadge(v.category)}</td>
@@ -55,16 +55,16 @@ function renderAdminVehicles(){
       <td>${formatMoney(v.dailyRate)}</td>
       <td>${b?.name||'-'}</td>
       <td>
-        <button class="btn btn-ghost btn-sm" onclick="openEditVehicle(${v.id})">✏️</button>
-        <button class="btn btn-danger btn-sm" onclick="deleteVehicle(${v.id})">🗑️</button>
+        <button class="btn btn-ghost btn-sm" onclick="openEditVehicle(${v.id})">Düzenle</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteVehicle(${v.id})">Sil</button>
       </td>
     </tr>`;
   }).join('');
   const content=`<div class="card">
-    <div class="card-header"><div class="card-title">🚗 Araç Yönetimi</div><button class="btn btn-primary btn-sm" onclick="openAddVehicle()">+ Araç Ekle</button></div>
+    <div class="card-header"><div class="card-title">Araç Yönetimi</div><button class="btn btn-primary btn-sm" onclick="openAddVehicle()">+ Araç Ekle</button></div>
     <div class="table-wrap"><table><thead><tr><th>Araç</th><th>Plaka</th><th>Yıl</th><th>Kategori</th><th>Durum</th><th>Günlük</th><th>Şube</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
   </div>${vehicleFormModal()}`;
-  return appLayout(`<div class="page-title">🚗 Araç Yönetimi</div>`,content);
+  return appLayout('Araç Yönetimi', content);
 }
 
 function vehicleFormModal(){
@@ -94,7 +94,7 @@ function vehicleFormModal(){
       </div>
       <div class="modal-footer">
         <button class="btn btn-ghost" onclick="closeModal('vehicleModal')">İptal</button>
-        <button class="btn btn-primary" onclick="saveVehicle()">💾 Kaydet</button>
+        <button class="btn btn-primary" onclick="saveVehicle()">Kaydet</button>
       </div>
     </div>
   </div>`;
@@ -134,8 +134,9 @@ function saveVehicle(){
     const v=getVehicleById(editingVehicleId);
     Object.assign(v,{brand,model,plate,year,category:cat,fuelType:fuel,dailyRate:rate,km,branchId});
   } else {
-    const icons={'Economy':'🚗','Comfort':'🚙','SUV':'🚕','Premium':'🏎️'};
-    DB.vehicles.push({id:Math.max(...DB.vehicles.map(v=>v.id))+1,plate,brand,model,year,category:cat,dailyRate:rate,status:'Available',branchId,km,fuelType:fuel,seats:5,image:icons[cat]||'🚗'});
+    const newV = {id:Math.max(...DB.vehicles.map(v=>v.id))+1,plate,brand,model,year,category:cat,dailyRate:rate,status:'Available',branchId,km,fuelType:fuel,seats:5};
+    enrichVehicleCatalog(newV);
+    DB.vehicles.push(newV);
   }
   saveDB();closeModal('vehicleModal');showPage('adminVehicles');
 }
@@ -152,18 +153,18 @@ function renderAdminBranches(){
     const vCnt=DB.vehicles.filter(v=>v.branchId===b.id).length;
     const eCnt=DB.employees.filter(e=>e.branchId===b.id).length;
     return `<div class="card">
-      <div style="font-size:32px;margin-bottom:8px;">🏢</div>
+      <div class="branch-card-icon">${navIcon('branch')}</div>
       <div style="font-size:16px;font-weight:700;margin-bottom:4px;">${b.name}</div>
-      <div style="color:var(--text-muted);font-size:13px;margin-bottom:12px;">📍 ${b.address}</div>
+      <div class="text-muted" style="font-size:13px;margin-bottom:12px;">${b.address}</div>
       <div style="display:flex;gap:8px;margin-bottom:12px;">
-        <span class="badge badge-primary">🚗 ${vCnt} Araç</span>
-        <span class="badge badge-success">👨‍💼 ${eCnt} Personel</span>
+        <span class="badge badge-primary">${vCnt} Araç</span>
+        <span class="badge badge-success">${eCnt} Personel</span>
       </div>
-      <div style="font-size:13px;color:var(--text-muted);">📞 ${b.phone}</div>
+      <div class="text-muted" style="font-size:13px;">${b.phone}</div>
     </div>`;
   }).join('');
   const content=`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:20px;">${cards}</div>`;
-  return appLayout(`<div class="page-title">🏢 Şube Yönetimi</div>`,content);
+  return appLayout('Şube Yönetimi', content);
 }
 
 // ========== ADMİN PERSONEL ==========
@@ -175,7 +176,7 @@ function renderAdminEmployees(){
       <td>${e.email}</td>
       <td>${statusBadge(e.role)}</td>
       <td>${b?.name||'–'}</td>
-      <td><button class="btn btn-danger btn-sm" onclick="deleteEmployee(${e.id})">🗑️</button></td>
+      <td><button class="btn btn-danger btn-sm" onclick="deleteEmployee(${e.id})">Sil</button></td>
     </tr>`;
   }).join('');
   const branchOpts=DB.branches.map(b=>`<option value="${b.id}">${b.name}</option>`).join('');
@@ -202,7 +203,7 @@ function renderAdminEmployees(){
       <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('empAddModal')">İptal</button><button class="btn btn-primary" onclick="addEmployee()">Ekle</button></div>
     </div>
   </div>`;
-  return appLayout(`<div class="page-title">👨‍💼 Personel Yönetimi</div>`,content);
+  return appLayout('Personel Yönetimi', content);
 }
 
 function addEmployee(){
@@ -239,10 +240,10 @@ function renderAdminCustomers(){
     </tr>`;
   }).join('');
   const content=`<div class="card">
-    <div class="card-header"><div class="card-title">👥 Müşteri Yönetimi</div><div style="color:var(--text-muted);font-size:13px;">${DB.customers.length} kayıtlı müşteri</div></div>
+    <div class="card-header"><div class="card-title">Müşteri Yönetimi</div><div style="color:var(--text-muted);font-size:13px;">${DB.customers.length} kayıtlı müşteri</div></div>
     <div class="table-wrap"><table><thead><tr><th>Ad Soyad</th><th>TC No</th><th>E-posta</th><th>Telefon</th><th>Rezervasyon</th><th>Toplam Harcama</th><th>Kayıt</th></tr></thead><tbody>${rows}</tbody></table></div>
   </div>`;
-  return appLayout(`<div class="page-title">👥 Müşteri Yönetimi</div>`,content);
+  return appLayout('Müşteri Yönetimi', content);
 }
 
 // ========== ADMİN REZERVASYONLAR ==========
@@ -263,10 +264,10 @@ function renderAdminReservations(){
     </tr>`;
   }).join('');
   const content=`<div class="card">
-    <div class="card-header"><div class="card-title">📋 Tüm Rezervasyonlar</div></div>
+    <div class="card-header"><div class="card-title">Tüm Rezervasyonlar</div></div>
     <div class="table-wrap"><table><thead><tr><th>ID</th><th>Müşteri</th><th>Araç</th><th>Alış</th><th>İade</th><th>Durum</th><th>Ödeme</th><th>Tutar</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
   </div>`;
-  return appLayout(`<div class="page-title">📋 Rezervasyon Yönetimi</div>`,content);
+  return appLayout('Rezervasyon Yönetimi', content);
 }
 
 function adminCancelRes(id){
@@ -299,7 +300,7 @@ function renderAdminPayments(){
       <div class="card-header"><div class="card-title">💰 Ödeme Kayıtları</div></div>
       <div class="table-wrap"><table><thead><tr><th>İşlem ID</th><th>Müşteri</th><th>Rezervasyon</th><th>Tarih</th><th>Tutar</th></tr></thead><tbody>${rows}</tbody></table></div>
     </div>`;
-  return appLayout(`<div class="page-title">💰 Ödeme Yönetimi</div>`,content);
+  return appLayout('Ödeme Yönetimi', content);
 }
 
 // ========== ADMİN RAPORLAR ==========
@@ -342,7 +343,7 @@ function renderAdminReports(){
         <div class="stat-card" style="flex:1;"><div class="stat-icon amber">💸</div><div><div class="stat-value">${formatMoney(DB.damageReports.reduce((s,d)=>s+d.extraCharge,0))}</div><div class="stat-label">Hasar Tahsilatı</div></div></div>
       </div>
     </div>`;
-  return appLayout(`<div class="page-title">📈 Raporlar</div>`,content);
+  return appLayout('Raporlar', content);
 }
 
 // ========== ADMİN VERİTABANI YÖNETİMİ ==========
@@ -369,7 +370,7 @@ function renderAdminDatabase() {
     {name:'customers',    fields:['id','nationalId','licenseNo','firstName','lastName','email','phone','createdAt']},
     {name:'employees',    fields:['id','firstName','lastName','email','role','branchId']},
     {name:'branches',     fields:['id','name','city','address','phone']},
-    {name:'vehicles',     fields:['id','plate','brand','model','year','category','dailyRate','status','branchId','km','fuelType']},
+    {name:'vehicles',     fields:['id','plate','brand','model','trim','year','category','engine','powerHp','transmission','fuelType','bodyType','luggageLiters','imageUrl','features']},
     {name:'reservations', fields:['id','customerId','vehicleId','startDate','endDate','totalAmount','status','paymentStatus','pickupBranchId','returnBranchId']},
     {name:'payments',     fields:['id','reservationId','transactionId','paymentDate','amount']},
     {name:'damageReports',fields:['id','reservationId','employeeId','description','extraCharge','createdAt']},
@@ -419,7 +420,7 @@ function renderAdminDatabase() {
         </div>`).join('')}
       </div>
     </div>`;
-  return appLayout(`<div class="page-title">🗄️ Veritabanı Yönetimi</div><div class="page-subtitle">localStorage tabanlı kalıcı veri depolama</div>`, content);
+  return appLayout('Veritabanı Yönetimi', content, 'localStorage tabanlı kalıcı veri depolama');
 }
 
 function exportAllCSV() {

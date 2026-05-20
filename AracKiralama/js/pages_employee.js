@@ -21,7 +21,7 @@ function renderEmpDashboard() {
   }).join('')||`<tr><td colspan="6"><div class="empty"><div class="empty-ico">≡</div><h3>İşlem yok</h3></div></td></tr>`;
 
   const content=`
-    <div class="alert alert-info" style="margin-bottom:20px">📍 Şube: <strong>${branch?.name}</strong></div>
+    <div class="alert alert-info" style="margin-bottom:20px">Aktif şube: <strong>${branch?.name}</strong></div>
     <div class="stats">
       <div class="stat"><div class="stat-ico si-blue">◻</div><div><div class="stat-val">${bVeh.length}</div><div class="stat-lbl">Şube Araçları</div></div></div>
       <div class="stat"><div class="stat-ico si-green">●</div><div><div class="stat-val">${bVeh.filter(v=>v.status==='Available').length}</div><div class="stat-lbl">Müsait</div></div></div>
@@ -42,7 +42,7 @@ function renderEmpReservations() {
     return `<tr>
       <td><span style="font-family:monospace;font-size:12px;color:var(--text2)">#${r.id}</span></td>
       <td>${c?c.firstName+' '+c.lastName:'—'}<br><span style="font-size:11px;color:var(--text2)">${c?.phone||''}</span></td>
-      <td>${v?v.image+' '+v.brand+' '+v.model:'—'}</td>
+      <td>${v?`<strong>${v.brand} ${v.model}</strong><br><span class="text-muted">${v.plate}</span>`:'—'}</td>
       <td>${formatDate(r.startDate)}</td><td>${formatDate(r.endDate)}</td>
       <td>${statusBadge(r.status)}</td>
       <td><strong>${formatMoney(r.totalAmount)}</strong></td>
@@ -128,12 +128,12 @@ function saveDmg(){
 
 function renderEmpVehicles(){
   const vehs=DB.vehicles.filter(v=>v.branchId===currentUser.branchId);
-  const cards=vehs.map(v=>`<div class="v-card">
-    <div class="v-emoji">${v.image}</div>
-    <div class="v-name">${v.brand} ${v.model}</div>
-    <div class="v-plate" style="margin-bottom:10px">${v.plate} · ${v.year}</div>
-    <div style="margin-bottom:10px">${statusBadge(v.status)} ${statusBadge(v.category)}</div>
-    <div class="v-specs"><div class="v-spec">⛽ ${v.fuelType}</div><div class="v-spec">${v.km.toLocaleString('tr-TR')} km</div></div>
+  const cards=vehs.map(v=>`<div class="v-card v-card-static">
+    ${vehicleThumb(v)}
+    ${vehicleTitleHtml(v)}
+    <div class="v-plate">${v.plate} · ${v.year}</div>
+    <div class="v-badges">${statusBadge(v.status)} ${statusBadge(v.category)}</div>
+    ${vehicleSpecsHtml(v, true)}
     <div style="margin-top:12px">
       <label class="form-label">Durum Güncelle</label>
       <select class="form-control" style="font-size:12px" onchange="updVehStatus(${v.id},this.value)">
