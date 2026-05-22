@@ -699,7 +699,8 @@ async function completePay() {
       totalAmount: finalTotal, pickupBranchId: pickId, returnBranchId: retId, extras
     });
     await apiCreatePayment({ reservationId: res.id, transactionId: 'TXN' + Date.now(), amount: finalTotal });
-    addNotification(currentUser.id, res.id, 'Email', 'Rezervasyon Onaylandı', `${selVehicle.brand} ${selVehicle.model} — ${formatDate(bkStart)}`);
+    addNotification(currentUser.id, res.id, 'Email', 'Rezervasyon Onaylandı & E-Fatura', `${selVehicle.brand} ${selVehicle.model} — ${formatDate(bkStart)}. E-faturanız PDF olarak ekte gönderilmiştir.`);
+    addNotification(currentUser.id, res.id, 'SMS', 'Araç Kiralama', `Sayın ${currentUser.firstName}, rezervasyonunuz onaylandı. Bizi tercih ettiğiniz için teşekkürler.`);
     bkStep = 4; renderBk();
   } catch (e) {
     showAlert('payErr', e.error || 'Ödeme işlemi başarısız.', 'danger');

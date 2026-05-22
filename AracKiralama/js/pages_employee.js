@@ -127,7 +127,7 @@ async function completeReturn() {
       returnKm: parseInt(km), fuelLevel: parseInt(fuel),
       vehicleStatus: vehSt, lateCharge
     });
-    addNotification(r.customerId, r.id, 'Email', 'Araç İadeniz Alındı', 'Araç başarıyla iade alındı. Teşekkürler!');
+    addNotification(r.customerId, r.id, 'Email', 'Araç İade Özeti', `Sayın müşteri, aracınız ${r.returnKm || 0} km'de teslim alınmıştır. Toplam ek ücretler: ${formatMoney(lateAmt + fuelAmt + (extraDmg||0))}.`);
     closeModal('retModal');
     showPage('empReservations');
   } catch (e) {

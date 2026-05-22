@@ -187,8 +187,8 @@ async function doRegister() {
     const newCustomer = await apiRegister({ firstName: first, lastName: last, nationalId: nat, licenseNo: lic, email, phone, password: pw });
     // Lokal cache'e ekle
     DB.customers.push({ ...newCustomer, passwordHash: '' });
-    showAlert('regAlert','Hesap oluşturuldu! Giriş yapabilirsiniz.','success');
-    setTimeout(() => closeModal('registerModal'), 1500);
+    showAlert('regAlert', 'Hesap başarıyla oluşturuldu. Onay e-postası gönderildi!', 'success');
+    setTimeout(() => closeModal('registerModal'), 2000);
   } catch (e) {
     showAlert('regAlert', e.error || 'Kayıt başarısız.', 'danger');
   } finally {
