@@ -262,8 +262,24 @@ function renderBk() {
             <span style="color:var(--accent);font-weight:700">${formatMoney(v.dailyRate * (1 - tier.discount))}</span>
           </div>
         </div>
+
+        <!-- KULLANICI YORUMLARI — SRS §3.2.2 -->
+        <div class="vehicle-detail-section" style="margin-top:18px;">
+          <div class="vehicle-detail-section-title">⭐ Kullanıcı Yorumları</div>
+          <div id="reviewsList" style="margin-bottom:14px;">${renderVehicleReviews(v.id)}</div>
+          <div style="background:var(--glass);border:1px solid var(--border);border-radius:12px;padding:14px;">
+            <div style="font-size:12px;font-weight:700;color:var(--text2);margin-bottom:8px;">Yorum Yap</div>
+            <div style="display:flex;gap:6px;margin-bottom:10px;" id="starPicker">
+              ${[1,2,3,4,5].map(i=>`<span data-r="${i}" onclick="pickStar(${i})" style="font-size:22px;cursor:pointer;filter:grayscale(1);transition:filter .15s;" class="star-pick">★</span>`).join('')}
+            </div>
+            <textarea id="reviewText" class="form-control" rows="2" placeholder="Bu araç hakkında deneyiminizi paylaşın..." style="font-size:13px;resize:none;"></textarea>
+            <div id="reviewAlert" style="margin-top:6px;"></div>
+            <button class="btn btn-primary btn-sm" style="margin-top:8px;width:100%;" onclick="submitReview(${v.id})">Yorumu Gönder</button>
+          </div>
+        </div>
       </div>
       <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('bkModal')">İptal</button><button class="btn btn-primary" onclick="bkStep=2;renderBk()">Devam →</button></div>`;
+
   } else if (bkStep === 2) {
     body = `
       <div class="modal-header"><div class="modal-title">Rezervasyon Bilgileri</div><button class="modal-close" onclick="closeModal('bkModal')">✕</button></div>
@@ -275,10 +291,26 @@ function renderBk() {
         </div>
         <div class="form-group"><label class="form-label">Alış Şubesi</label><select class="form-control" id="bPick">${brOpts}</select></div>
         <div class="form-group"><label class="form-label">İade Şubesi</label><select class="form-control" id="bRet">${brOpts}</select></div>
-        
-        <div class="sum-box">
+
+        <!-- EK HİZMETLER -->
+        <div style="margin:14px 0 6px;font-weight:700;font-size:13px;color:var(--text)">➕ Ek Hizmetler</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">
+          ${[
+            { id:'exKasko',  name:'Tam Kasko',        icon:'🛡️', daily:200 },
+            { id:'exChild',  name:'Çocuk Koltuğu',    icon:'👶', daily:50  },
+            { id:'exDriver', name:'Ek Sürücü',         icon:'🧑‍✈️', daily:100 },
+            { id:'exGps',    name:'GPS Navigasyon',    icon:'📡', daily:30  },
+          ].map(s=>`
+            <label style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;cursor:pointer;background:var(--glass);font-size:13px;user-select:none;" onclick="recalcExtras(${days})">
+              <input type="checkbox" id="${s.id}" style="accent-color:var(--accent);width:15px;height:15px;">
+              <span>${s.icon} ${s.name}</span>
+              <span style="margin-left:auto;font-weight:700;color:var(--accent)">+${s.daily*days}₺</span>
+            </label>`).join('')}
+        </div>
+
+        <div class="sum-box" id="step2Summary">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <span class="sum-lbl">Kiralama Bedeli (${days} gün)</span>
+            <span class="sum-lbl">Kiralama Bedeli (${days} gün × ${formatMoney(selVehicle.dailyRate)})</span>
             <span style="font-weight:600;">${formatMoney(baseTotal)}</span>
           </div>
           ${tier.discount > 0 ? `
@@ -286,13 +318,17 @@ function renderBk() {
             <span>VIP Üye İndirimi (${tier.name} - %${tier.discount*100})</span>
             <span>-${formatMoney(discountAmount)}</span>
           </div>` : ''}
+          <div id="extrasLine" style="display:none;justify-content:space-between;align-items:center;color:var(--accent);font-size:13px;margin:4px 0;">
+            <span>Ek Hizmetler</span><span id="extrasAmt">+0₺</span>
+          </div>
           <div style="border-top:1px solid rgba(0,0,0,0.06);margin-top:10px;padding-top:10px;display:flex;justify-content:space-between;align-items:center;">
             <span class="sum-lbl" style="font-weight:800;color:var(--text);">Net Toplam</span>
-            <span class="sum-total">${formatMoney(finalTotal)}</span>
+            <span class="sum-total" id="step2Total">${formatMoney(finalTotal)}</span>
           </div>
         </div>
       </div>
       <div class="modal-footer"><button class="btn btn-ghost" onclick="bkStep=1;renderBk()">← Geri</button><button class="btn btn-primary" onclick="toPayment()">Ödemeye Geç →</button></div>`;
+
   } else if (bkStep === 3) {
     body = `
       <div class="modal-header"><div class="modal-title">Ödeme</div><button class="modal-close" onclick="closeModal('bkModal')">✕</button></div>
@@ -319,12 +355,40 @@ function renderBk() {
           <div class="form-group"><label class="form-label">Son Kullanma</label><input class="form-control" id="cExp" placeholder="AA/YY" maxlength="5"/></div>
           <div class="form-group"><label class="form-label">CVV</label><input class="form-control" type="password" id="cCvv" placeholder="•••" maxlength="3"/></div>
         </div>
+        <!-- Ödeme yöntemi seçimi -->
+        <div class="form-group" style="margin-top:4px;">
+          <label class="form-label">Ödeme Yöntemi</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <label style="display:flex;align-items:center;gap:6px;padding:8px 14px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;background:var(--glass)"><input type="radio" name="payMethod" value="credit" checked> 💳 Kredi Kartı</label>
+            <label style="display:flex;align-items:center;gap:6px;padding:8px 14px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;background:var(--glass)"><input type="radio" name="payMethod" value="debit"> 🏦 Banka Kartı</label>
+            <label style="display:flex;align-items:center;gap:6px;padding:8px 14px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;background:var(--glass)"><input type="radio" name="payMethod" value="cash"> 💵 Nakit</label>
+          </div>
+        </div>
         <div id="payErr"></div>
       </div>
-      <div class="modal-footer"><button class="btn btn-ghost" onclick="bkStep=2;renderBk()">← Geri</button><button class="btn btn-primary" onclick="completePay()">Ödemeyi Onayla →</button></div>`;
+      <div class="modal-footer"><button class="btn btn-ghost" onclick="bkStep=2;renderBk()">← Geri</button><button class="btn btn-primary" onclick="launch3DSecure()">Ödemeyi Onayla →</button></div>
+
+      <!-- 3D Secure Modal -->
+      <div id="secureOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:9999;align-items:center;justify-content:center;">
+        <div style="background:white;border-radius:16px;padding:36px;max-width:380px;width:92%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,0.3);">
+          <div style="font-size:40px;margin-bottom:12px;">🏦</div>
+          <div style="font-size:16px;font-weight:800;margin-bottom:4px;color:#1e293b;">Banka Güvenlik Doğrulaması</div>
+          <div style="font-size:12px;color:#64748b;margin-bottom:20px;">3D Secure — Kimliğinizi doğrulayın</div>
+          <div style="background:#f1f5f9;border-radius:10px;padding:16px;margin-bottom:16px;font-size:13px;color:#374151;text-align:left;">
+            <div style="margin-bottom:6px">📱 <strong>+90 532 *** ** 33</strong> numarasına SMS gönderildi</div>
+            <div style="font-size:11px;color:#6b7280;">SMS kodu 3 dakika geçerlidir</div>
+          </div>
+          <input type="text" id="smsCode" maxlength="6" placeholder="6 haneli kodu girin"
+            style="width:100%;text-align:center;font-size:22px;letter-spacing:10px;padding:12px;border:2px solid #e2e8f0;border-radius:10px;outline:none;font-family:monospace;margin-bottom:16px;"/>
+          <div id="secureErr" style="color:#ef4444;font-size:12px;margin-bottom:10px;"></div>
+          <button class="btn btn-primary" style="width:100%" onclick="verify3DSecure()">Doğrula ve Öde</button>
+          <div style="font-size:11px;color:#94a3b8;margin-top:12px">Demo: herhangi 6 rakam girebilirsiniz</div>
+        </div>
+      </div>`;
+
   } else {
-    const resId = DB.nextReservationId - 1;
-    const resObj = DB.reservations.find(r => r.id === resId) || {};
+    const resObj = window._lastCreatedReservation || {};
+    const resId  = resObj.id || '?';
     
     // Gelişmiş Premium Fatura Arayüzü
     body = `
@@ -403,15 +467,189 @@ function renderBk() {
           
         </div>
       </div>
-      <div class="modal-footer" style="background:white;">
-        <button class="btn btn-ghost" onclick="window.print()" style="gap:6px;">🖨️ Yazdır / PDF Kaydet</button>
+      <div class="modal-footer" style="background:white;display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-ghost" onclick="printContract()" style="gap:6px;">📄 Sözleşme Yazdır</button>
+        <button class="btn btn-ghost" onclick="window.print()" style="gap:6px;">🖨️ Fatura PDF</button>
         <button class="btn btn-primary" onclick="closeModal('bkModal');showPage('myReservations')">Rezervasyonlarıma Git →</button>
+      </div>
+
+      <!-- Dijital Sözleşme -->
+      <div id="contractSection" style="display:none;padding:24px;background:#f8f9fb;border-top:1px solid var(--border);">
+        <div id="contractBody" style="background:white;border-radius:12px;padding:28px;font-size:12px;line-height:1.7;color:#374151;border:1px solid #e2e8f0;max-height:280px;overflow-y:auto;margin-bottom:16px;">
+          <div style="text-align:center;margin-bottom:16px;">
+            <div style="font-size:16px;font-weight:800;color:#1e293b">ARAÇ KİRALAMA SÖZLEŞMESİ</div>
+            <div style="font-size:11px;color:#64748b">DriveFleet Araç Kiralama Otomasyonu — Dijital Sözleşme</div>
+          </div>
+          <p><strong>Sözleşme No:</strong> #RES-${resId} &nbsp; <strong>Tarih:</strong> ${new Date().toLocaleDateString('tr-TR')}</p>
+          <p><strong>KİRALAYAN (Kiralama Şirketi):</strong> DriveFleet A.Ş. — Tüm Türkiye Şubeleri</p>
+          <p><strong>KİRACI:</strong> ${currentUser.firstName} ${currentUser.lastName} (E-posta: ${currentUser.email})</p>
+          <p><strong>ARAÇ:</strong> ${v.brand} ${v.model} — ${v.plate} — ${v.year} Model</p>
+          <p><strong>KİRALAMA DÖNEMİ:</strong> ${formatDate(bkStart)} → ${formatDate(bkEnd)} (${days} Gün)</p>
+          <p><strong>TOPLAM BEDEL:</strong> ${formatMoney(finalTotal)} (KDV Dahil)</p>
+          <hr style="border:none;border-top:1px dashed #e2e8f0;margin:12px 0"/>
+          <p><strong>Madde 1 — Teslim ve İade:</strong> Kiracı, aracı sözleşmede belirtilen tarih ve saatte teslim almakla ve iade etmekle yükümlüdür. Geç iade durumunda günlük kiralama bedelinin %150'si oranında ek ücret uygulanır.</p>
+          <p><strong>Madde 2 — Hasar Sorumluluğu:</strong> Kiracı, kiralama süresi içinde araçta meydana gelen hasarlardan sorumludur. Seçilen sigorta paketi dışındaki hasarlar kiracı tarafından karşılanır.</p>
+          <p><strong>Madde 3 — Yakıt:</strong> Araç dolu yakıt ile teslim edilecek; dolu yakıt ile iade edilecektir. Eksik yakıt bedeli iade anında tahsil edilir.</p>
+          <p><strong>Madde 4 — Trafik Cezaları:</strong> Kiralama süresi içindeki tüm trafik cezaları kiracıya aittir.</p>
+          <p><strong>Madde 5 — İptal Politikası:</strong> Kiralama başlamadan 24 saat önce yapılan iptallerde tam iade yapılır. Daha kısa sürelerde %50 iade uygulanır.</p>
+          <p><strong>Madde 6 — Uyuşmazlık:</strong> Bu sözleşmeden doğan anlaşmazlıklarda Türkiye Cumhuriyeti mahkemeleri ve icra daireleri yetkilidir.</p>
+          <hr style="border:none;border-top:1px dashed #e2e8f0;margin:12px 0"/>
+          <p style="font-size:11px;color:#94a3b8;">Bu sözleşme elektronik ortamda düzenlenmiş olup 5070 sayılı Elektronik İmza Kanunu kapsamında geçerlidir.</p>
+        </div>
+        <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;font-weight:600;color:#1e293b;padding:14px;background:#f0fdf4;border-radius:10px;border:1px solid #bbf7d0;">
+          <input type="checkbox" id="contractSign" style="width:18px;height:18px;accent-color:#22c55e;" onchange="toggleContractSubmit()">
+          ✅ Kiralama sözleşmesini okudum, anladım ve dijital olarak imzalıyorum.
+        </label>
+        <div id="contractSignedBadge" style="display:none;margin-top:10px;text-align:center;padding:10px;background:#dcfce7;border-radius:8px;color:#166534;font-weight:700;font-size:13px;">
+          ✅ Sözleşme Dijital Olarak İmzalandı — ${currentUser.firstName} ${currentUser.lastName} — ${new Date().toLocaleString('tr-TR')}
+        </div>
       </div>`;
+
   }
   document.getElementById('bkContent').innerHTML = body;
 }
 
+// Ek hizmet seçildiğinde toplam güncelle
+// ───── Araç Yorumları — SRS §3.2.2 ─────
+let _selectedRating = 0;
+
+function renderVehicleReviews(vehicleId) {
+  const reviews = (DB.reviews || []).filter(r => r.vehicleId === vehicleId);
+  if (!reviews.length) {
+    return `<div style="text-align:center;padding:14px;color:var(--text2);font-size:13px;">Henüz yorum yapılmamış. İlk yorumu sen yap!</div>`;
+  }
+  const avg = (reviews.reduce((s,r) => s + r.rating, 0) / reviews.length).toFixed(1);
+  const stars = (n) => '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n));
+  return `
+    <div style="display:flex;align-items:center;gap:10px;padding:10px 0 14px;border-bottom:1px solid var(--border);margin-bottom:12px;">
+      <div style="font-size:32px;font-weight:900;color:var(--accent);">${avg}</div>
+      <div>
+        <div style="color:#f59e0b;font-size:18px;letter-spacing:2px;">${stars(avg)}</div>
+        <div style="font-size:11px;color:var(--text2);">${reviews.length} yorum</div>
+      </div>
+    </div>
+    ${reviews.slice(-5).reverse().map(r => `
+      <div style="padding:10px 0;border-bottom:1px solid var(--border);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <div style="font-weight:700;font-size:13px;">${r.authorName || 'Anonim'}</div>
+          <div style="color:#f59e0b;font-size:14px;">${'★'.repeat(r.rating)}${'☆'.repeat(5-r.rating)}</div>
+        </div>
+        <div style="font-size:13px;color:var(--text2);line-height:1.5;">${r.comment}</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:4px;">${new Date(r.createdAt).toLocaleDateString('tr-TR')}</div>
+      </div>`).join('')}`;
+}
+
+function pickStar(n) {
+  _selectedRating = n;
+  document.querySelectorAll('.star-pick').forEach((s, i) => {
+    s.style.filter = i < n ? 'none' : 'grayscale(1)';
+    s.style.color  = i < n ? '#f59e0b' : '';
+  });
+}
+
+async function submitReview(vehicleId) {
+  const comment = document.getElementById('reviewText')?.value?.trim();
+  const alertEl = document.getElementById('reviewAlert');
+  if (!_selectedRating) { if(alertEl) alertEl.innerHTML=`<div style="color:#ef4444;font-size:12px;">Lütfen puan seçin.</div>`; return; }
+  if (!comment) { if(alertEl) alertEl.innerHTML=`<div style="color:#ef4444;font-size:12px;">Yorum boş olamaz.</div>`; return; }
+  const review = {
+    vehicleId,
+    customerId:  currentUser.id,
+    authorName:  `${currentUser.firstName} ${currentUser.lastName}`,
+    rating:      _selectedRating,
+    comment,
+    createdAt:   new Date().toISOString()
+  };
+  try {
+    const saved = await apiFetch('/api/reviews', { method: 'POST', body: JSON.stringify(review) });
+    if (!DB.reviews) DB.reviews = [];
+    DB.reviews.push(saved);
+    // Listeyi güncelle
+    const listEl = document.getElementById('reviewsList');
+    if (listEl) listEl.innerHTML = renderVehicleReviews(vehicleId);
+    document.getElementById('reviewText').value = '';
+    _selectedRating = 0;
+    pickStar(0);
+    if (alertEl) alertEl.innerHTML = `<div style="color:#22c55e;font-size:12px;">✅ Yorumunuz eklendi!</div>`;
+  } catch(e) {
+    if (alertEl) alertEl.innerHTML = `<div style="color:#ef4444;font-size:12px;">${e.error || 'Yorum gönderilemedi.'}</div>`;
+  }
+}
+
+// ─────────────────────────────────────────────────────
+function recalcExtras(days) {
+
+  // setTimeout 0: checkbox DOM güncellemesini bekle
+  setTimeout(() => {
+    const services = [
+      { id: 'exKasko',  daily: 200 },
+      { id: 'exChild',  daily: 50  },
+      { id: 'exDriver', daily: 100 },
+      { id: 'exGps',    daily: 30  },
+    ];
+    const extrasTotal = services.reduce((sum, s) => {
+      return sum + (document.getElementById(s.id)?.checked ? s.daily * days : 0);
+    }, 0);
+
+    const extLine = document.getElementById('extrasLine');
+    const extAmt  = document.getElementById('extrasAmt');
+    const totEl   = document.getElementById('step2Total');
+    if (!totEl) return;
+
+    // Base + VIP indirim (data-* özniteliğinden)
+    const base = parseFloat(totEl.dataset.base || totEl.textContent.replace(/[^\d]/g,''));
+    if (extLine) extLine.style.display = extrasTotal > 0 ? 'flex' : 'none';
+    if (extAmt)  extAmt.textContent = '+' + extrasTotal.toLocaleString('tr-TR') + '₺';
+    if (totEl)   totEl.textContent  = (base + extrasTotal).toLocaleString('tr-TR', {minimumFractionDigits:0}) + '₺';
+  }, 0);
+}
+
 function fmtCard(el) { let v=el.value.replace(/\D/g,'').slice(0,16); el.value=v.replace(/(\d{4})(?=\d)/g,'$1 '); }
+
+
+// ───── 3D Secure Simülasyonu ─────
+let _payFailCount = 0;
+function launch3DSecure() {
+  const name = document.getElementById('cName')?.value?.trim();
+  const no   = document.getElementById('cNo')?.value?.trim();
+  const exp  = document.getElementById('cExp')?.value?.trim();
+  const cvv  = document.getElementById('cCvv')?.value?.trim();
+  const meth = document.querySelector('input[name="payMethod"]:checked')?.value || 'credit';
+  if (meth !== 'cash') {
+    if (!name||!no||!exp||!cvv) { showAlert('payErr','Kart bilgilerini doldurun.','danger'); return; }
+    if (no.replace(/\s/g,'').length < 16) { showAlert('payErr','Geçersiz kart numarası.','danger'); return; }
+  }
+  // Kart bilgisi uygunsa 3D Secure göster
+  const overlay = document.getElementById('secureOverlay');
+  if (overlay) { overlay.style.display = 'flex'; document.getElementById('smsCode').focus(); }
+}
+
+function verify3DSecure() {
+  const code = document.getElementById('smsCode')?.value?.trim();
+  if (!code || code.length < 6) {
+    document.getElementById('secureErr').textContent = '6 haneli kodu eksiksiz girin.';
+    return;
+  }
+  // Demo: her 6 rakam kabul edilir; gerçek sistemde banka API çağrısı
+  document.getElementById('secureOverlay').style.display = 'none';
+  completePay();
+}
+
+// ───── Sözleşme ─────
+function printContract() {
+  const section = document.getElementById('contractSection');
+  if (section) {
+    section.style.display = 'block';
+    section.scrollIntoView({ behavior: 'smooth' });
+  }
+}
+
+function toggleContractSubmit() {
+  const cb    = document.getElementById('contractSign');
+  const badge = document.getElementById('contractSignedBadge');
+  if (cb && badge) badge.style.display = cb.checked ? 'block' : 'none';
+}
+
 
 function toPayment() {
   bkStart = document.getElementById('bS').value;
@@ -420,54 +658,53 @@ function toPayment() {
   bkStep = 3; renderBk();
 }
 
-function completePay() {
+// Ek hizmetleri al
+function getSelectedExtras(days) {
+  const services = [
+    { id: 'exKasko',  name: 'Tam Kasko',       dailyPrice: 200 },
+    { id: 'exChild',  name: 'Çocuk Koltuğu',    dailyPrice:  50 },
+    { id: 'exDriver', name: 'Ek Sürücü',        dailyPrice: 100 },
+    { id: 'exGps',    name: 'GPS Navigasyon',   dailyPrice:  30 },
+  ];
+  return services
+    .filter(s => document.getElementById(s.id)?.checked)
+    .map(s => ({ serviceName: s.name, price: s.dailyPrice * days }));
+}
+
+async function completePay() {
   const name = document.getElementById('cName').value.trim();
   const no   = document.getElementById('cNo').value.replace(/\s/g,'');
   const exp  = document.getElementById('cExp').value.trim();
   const cvv  = document.getElementById('cCvv').value.trim();
   if (!name||no.length<16||!exp||cvv.length<3) { showAlert('payErr','Kart bilgilerini eksiksiz doldurun.','danger'); return; }
-  
-  const days   = calcDays(bkStart, bkEnd);
-  
-  // VIP Loyalty calculations for final amount
-  const myRes = DB.reservations.filter(r => r.customerId === currentUser.id);
-  const spent = myRes.filter(r => r.paymentStatus === 'Paid').reduce((s,r)=>s+r.totalAmount,0);
-  const tier = getLoyaltyTier(spent);
-  const baseTotal = selVehicle.dailyRate * days;
-  const finalTotal = baseTotal * (1 - tier.discount);
 
+  const days         = calcDays(bkStart, bkEnd);
+  const myRes        = DB.reservations.filter(r => r.customerId === currentUser.id);
+  const spent        = myRes.filter(r => r.paymentStatus === 'Paid').reduce((s,r)=>s+r.totalAmount,0);
+  const tier         = getLoyaltyTier(spent);
+  const baseTotal    = selVehicle.dailyRate * days;
+  const extras       = getSelectedExtras(days);
+  const extrasTotal  = extras.reduce((s,e)=>s+e.price,0);
+  const finalTotal   = (baseTotal * (1 - tier.discount)) + extrasTotal;
   const pickId = parseInt(document.getElementById('bPick')?.value || selVehicle.branchId);
   const retId  = parseInt(document.getElementById('bRet')?.value  || selVehicle.branchId);
-  
-  const res = {
-    id: DB.nextReservationId++,
-    customerId: currentUser.id,
-    vehicleId: selVehicle.id,
-    startDate: bkStart,
-    endDate: bkEnd,
-    totalAmount: finalTotal,
-    status: 'Active',
-    paymentStatus: 'Paid',
-    pickupBranchId: pickId,
-    returnBranchId: retId,
-    returnKm: null,
-    fuelLevel: null,
-    createdAt: new Date().toISOString().split('T')[0]
-  };
-  
-  DB.reservations.push(res);
-  DB.payments.push({
-    id: DB.nextPaymentId++,
-    reservationId: res.id,
-    transactionId: 'TXN' + Date.now(),
-    paymentDate: res.createdAt,
-    amount: finalTotal
-  });
-  
-  selVehicle.status = 'Rented';
-  addNotification(currentUser.id, res.id, 'Email', 'Rezervasyon Onaylandı', `${selVehicle.brand} ${selVehicle.model} — ${formatDate(bkStart)}`);
-  saveDB();
-  bkStep = 4; renderBk();
+
+  const btn = document.querySelector('#bkContent .btn-primary');
+  if (btn) { btn.disabled = true; btn.textContent = 'İşleniyor...'; }
+
+  try {
+    const res = await apiCreateReservation({
+      customerId: currentUser.id, vehicleId: selVehicle.id,
+      startDate: bkStart, endDate: bkEnd,
+      totalAmount: finalTotal, pickupBranchId: pickId, returnBranchId: retId, extras
+    });
+    await apiCreatePayment({ reservationId: res.id, transactionId: 'TXN' + Date.now(), amount: finalTotal });
+    addNotification(currentUser.id, res.id, 'Email', 'Rezervasyon Onaylandı', `${selVehicle.brand} ${selVehicle.model} — ${formatDate(bkStart)}`);
+    bkStep = 4; renderBk();
+  } catch (e) {
+    showAlert('payErr', e.error || 'Ödeme işlemi başarısız.', 'danger');
+    if (btn) { btn.disabled = false; btn.textContent = 'Ödemeyi Onayla →'; }
+  }
 }
 
 // --- REZERVASYONLARIM ---
@@ -569,10 +806,12 @@ function renderMyReservations() {
   return layout('Rezervasyonlarım', '', content, { wide: true });
 }
 
-function cancelRes(id) {
-  if(!confirm('Rezervasyonu iptal etmek istediğinize emin misiniz?'))return;
-  const r=getReservationById(id);
-  if(r){r.status='Cancelled';const v=getVehicleById(r.vehicleId);if(v&&v.status==='Rented')v.status='Available';saveDB();showPage('myReservations');}
+async function cancelRes(id) {
+  if (!confirm('Rezervasyonu iptal etmek istediğinize emin misiniz?')) return;
+  try {
+    await apiCancelReservation(id);
+    showPage('myReservations');
+  } catch (e) { alert(e.error || 'İptal başarısız.'); }
 }
 
 function viewInvoiceFromList(resId) {
@@ -712,7 +951,10 @@ function renderMyNotifications() {
   `;
   return layout('Bildirimler', '', content, { wide: true });
 }
-function markRead(id){const n=DB.notifications.find(x=>x.id===id);if(n){n.status='Read';saveDB();showPage('myNotifications');}}
+async function markRead(id) {
+  try { await apiMarkNotificationRead(id); } catch(e) { console.error(e); }
+  showPage('myNotifications');
+}
 
 // --- PROFİL ---
 function renderMyProfile() {
@@ -743,26 +985,27 @@ function renderMyProfile() {
   return layout('Profilim','',content);
 }
 
-function saveProfile(){
-  currentUser.firstName=document.getElementById('pfFirst').value.trim();
-  currentUser.lastName=document.getElementById('pfLast').value.trim();
-  currentUser.licenseNo=document.getElementById('pfLic').value.trim();
-  currentUser.email=document.getElementById('pfEmail').value.trim();
-  currentUser.phone=document.getElementById('pfPhone').value.trim();
-  const idx=DB.customers.findIndex(c=>c.id===currentUser.id);
-  if(idx>=0)DB.customers[idx]=currentUser;
-  saveDB();showAlert('pfAlert','Profil güncellendi.','success');
+async function saveProfile() {
+  const firstName = document.getElementById('pfFirst').value.trim();
+  const lastName  = document.getElementById('pfLast').value.trim();
+  const licenseNo = document.getElementById('pfLic').value.trim();
+  const email     = document.getElementById('pfEmail').value.trim();
+  const phone     = document.getElementById('pfPhone').value.trim();
+  try {
+    await apiUpdateCustomer(currentUser.id, { firstName, lastName, licenseNo, email, phone });
+    Object.assign(currentUser, { firstName, lastName, licenseNo, email, phone });
+    showAlert('pfAlert', 'Profil güncellendi.', 'success');
+  } catch (e) { showAlert('pfAlert', e.error || 'Güncelleme başarısız.', 'danger'); }
 }
 
-function changePassword(){
-  const old=document.getElementById('pwOld').value;
-  const nw=document.getElementById('pwNew').value;
-  const nw2=document.getElementById('pwNew2').value;
-  if(currentUser.passwordHash!==old){showAlert('pwAlert','Mevcut şifre hatalı.','danger');return;}
-  if(nw.length<6){showAlert('pwAlert','En az 6 karakter.','danger');return;}
-  if(nw!==nw2){showAlert('pwAlert','Şifreler uyuşmuyor.','danger');return;}
-  currentUser.passwordHash=nw;
-  const idx=DB.customers.findIndex(c=>c.id===currentUser.id);
-  if(idx>=0)DB.customers[idx]=currentUser;
-  saveDB();showAlert('pwAlert','Şifre güncellendi.','success');
+async function changePassword() {
+  const old = document.getElementById('pwOld').value;
+  const nw  = document.getElementById('pwNew').value;
+  const nw2 = document.getElementById('pwNew2').value;
+  if (nw.length < 6) { showAlert('pwAlert', 'En az 6 karakter.', 'danger'); return; }
+  if (nw !== nw2)    { showAlert('pwAlert', 'Şifreler uyuşmuyor.', 'danger'); return; }
+  try {
+    await apiUpdateCustomerPassword(currentUser.id, old, nw);
+    showAlert('pwAlert', 'Şifre güncellendi.', 'success');
+  } catch (e) { showAlert('pwAlert', e.error || 'Şifre güncellenemedi.', 'danger'); }
 }

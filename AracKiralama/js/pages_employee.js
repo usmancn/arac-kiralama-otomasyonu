@@ -59,7 +59,7 @@ function renderEmpReservations() {
   return layout('Rezervasyonlar','',content);
 }
 
-function _returnModal(){
+function _returnModal() {
   return `<div class="modal-overlay" id="retModal">
     <div class="modal">
       <div class="modal-header"><div class="modal-title">Araç İade İşlemi</div><button class="modal-close" onclick="closeModal('retModal')">✕</button></div>
@@ -69,7 +69,14 @@ function _returnModal(){
           <div class="form-group"><label class="form-label">İade KM</label><input class="form-control" type="number" id="retKm" placeholder="Güncel kilometre"/></div>
           <div class="form-group"><label class="form-label">Yakıt Seviyesi (%)</label><input class="form-control" type="number" id="retFuel" min="0" max="100" value="80"/></div>
         </div>
-        <div class="form-group"><label class="form-label">Notlar</label><textarea class="form-control" id="retNote" rows="3" placeholder="Varsa notlar..."></textarea></div>
+        <div class="form-group">
+          <label class="form-label">Araç Durumu</label>
+          <select class="form-control" id="retVehStatus">
+            <option value="Available">Müsait</option>
+            <option value="Maintenance">Bakıma Al</option>
+          </select>
+        </div>
+        <div class="form-group"><label class="form-label">Notlar</label><textarea class="form-control" id="retNote" rows="2" placeholder="Varsa notlar..."></textarea></div>
         <div id="retAlert"></div>
       </div>
       <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('retModal')">İptal</button><button class="btn btn-success" onclick="completeReturn()">İadeyi Tamamla</button></div>
@@ -77,36 +84,73 @@ function _returnModal(){
   </div>`;
 }
 
-let _retResId=null;
-function openReturnModal(id){
-  _retResId=id;
-  const r=getReservationById(id),v=getVehicleById(r.vehicleId),c=getCustomerById(r.customerId);
-  document.getElementById('retInfo').innerHTML=`<div class="sum-box">
+let _retResId = null;
+function openReturnModal(id) {
+  _retResId = id;
+  const r = getReservationById(id), v = getVehicleById(r.vehicleId), c = getCustomerById(r.customerId);
+  const today = new Date().toISOString().split('T')[0];
+  let lateFeeHtml = '';
+  if (today > r.endDate) {
+    const lateDays  = calcDays(r.endDate, today);
+    const lateCharge = lateDays * (v?.dailyRate || 0) * 1.5;
+    lateFeeHtml = `<div class="alert" style="background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:8px;padding:10px 14px;margin-top:10px;font-size:13px;">
+      ⚠️ <strong>Geç iade!</strong> ${lateDays} gün gecikme — Ek ücret: <strong>${formatMoney(lateCharge)}</strong> (%150 oran)</div>`;
+  }
+  document.getElementById('retInfo').innerHTML = `<div class="sum-box">
     <div class="d-row"><span class="d-key">Müşteri</span><span class="d-val">${c?.firstName} ${c?.lastName}</span></div>
-    <div class="d-row"><span class="d-key">Araç</span><span class="d-val">${v?.brand} ${v?.model}</span></div>
+    <div class="d-row"><span class="d-key">Araç</span><span class="d-val">${v?.brand} ${v?.model} (${v?.plate})</span></div>
+    <div class="d-row"><span class="d-key">Planlanan İade</span><span class="d-val">${formatDate(r.endDate)}</span></div>
     <div class="d-row"><span class="d-key">Tutar</span><span class="d-val">${formatMoney(r.totalAmount)}</span></div>
-  </div>`;
+  </div>${lateFeeHtml}`;
   openModal('retModal');
 }
 
-function completeReturn(){
-  const km=document.getElementById('retKm').value;
-  if(!km){showAlert('retAlert','KM değeri giriniz.','danger');return;}
-  const r=getReservationById(_retResId);
-  r.status='Completed';r.returnKm=parseInt(km);r.fuelLevel=parseInt(document.getElementById('retFuel').value);
-  const v=getVehicleById(r.vehicleId);
-  if(v){v.status='Available';v.km=parseInt(km);}
-  addNotification(r.customerId,r.id,'Email','Araç İadeniz Alındı','Aracınız başarıyla iade alındı. Teşekkürler!');
-  saveDB();closeModal('retModal');showPage('empReservations');
+async function completeReturn() {
+  const km      = document.getElementById('retKm').value;
+  const fuel    = document.getElementById('retFuel').value;
+  const vehSt   = document.getElementById('retVehStatus')?.value || 'Available';
+  if (!km) { showAlert('retAlert', 'KM değeri giriniz.', 'danger'); return; }
+
+  const r       = getReservationById(_retResId);
+  const v       = getVehicleById(r.vehicleId);
+  const today   = new Date().toISOString().split('T')[0];
+  let lateCharge = 0;
+  if (today > r.endDate) {
+    lateCharge = calcDays(r.endDate, today) * (v?.dailyRate || 0) * 1.5;
+  }
+
+  const btn = document.querySelector('#retModal .btn-success');
+  if (btn) { btn.disabled = true; btn.textContent = 'İşleniyor...'; }
+
+  try {
+    await apiReturnReservation(_retResId, {
+      returnKm: parseInt(km), fuelLevel: parseInt(fuel),
+      vehicleStatus: vehSt, lateCharge
+    });
+    addNotification(r.customerId, r.id, 'Email', 'Araç İadeniz Alındı', 'Araç başarıyla iade alındı. Teşekkürler!');
+    closeModal('retModal');
+    showPage('empReservations');
+  } catch (e) {
+    showAlert('retAlert', e.error || 'İade başarısız.', 'danger');
+    if (btn) { btn.disabled = false; btn.textContent = 'İadeyi Tamamla'; }
+  }
 }
 
-function _dmgModal(){
+function _dmgModal() {
   return `<div class="modal-overlay" id="dmgModal">
     <div class="modal">
       <div class="modal-header"><div class="modal-title">Hasar Raporu Oluştur</div><button class="modal-close" onclick="closeModal('dmgModal')">✕</button></div>
       <div class="modal-body">
-        <div class="form-group"><label class="form-label">Hasar Açıklaması</label><textarea class="form-control" id="dmgDesc" rows="4" placeholder="Hasarı detaylı açıklayın..."></textarea></div>
+        <div class="form-group"><label class="form-label">Hasar Açıklaması</label><textarea class="form-control" id="dmgDesc" rows="3" placeholder="Hasarı detaylı açıklayın..."></textarea></div>
         <div class="form-group"><label class="form-label">Ekstra Ücret (₺)</label><input class="form-control" type="number" id="dmgCharge" value="0" min="0"/></div>
+        <div class="form-group">
+          <label class="form-label">📸 Hasar Fotoğrafı (opsiyonel)</label>
+          <input class="form-control" type="file" id="dmgPhoto" accept="image/*" onchange="previewDmgPhoto(this)" style="padding:6px;"/>
+          <div id="dmgPhotoPreview" style="margin-top:10px;display:none;">
+            <img id="dmgPhotoImg" src="" alt="Hasar fotoğrafı" style="max-width:100%;max-height:200px;border-radius:10px;border:1px solid var(--border);object-fit:cover;"/>
+            <div style="font-size:11px;color:var(--text2);margin-top:4px;">✅ Fotoğraf yüklendi</div>
+          </div>
+        </div>
         <div id="dmgAlert"></div>
       </div>
       <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('dmgModal')">İptal</button><button class="btn btn-danger" onclick="saveDmg()">Raporu Kaydet</button></div>
@@ -114,17 +158,35 @@ function _dmgModal(){
   </div>`;
 }
 
-let _dmgResId=null;
-function openDmgModal(id){_dmgResId=id;openModal('dmgModal');}
-function saveDmg(){
-  const desc=document.getElementById('dmgDesc').value.trim();
-  const charge=parseInt(document.getElementById('dmgCharge').value||0);
-  if(!desc){showAlert('dmgAlert','Açıklama gerekli.','danger');return;}
-  DB.damageReports.push({id:DB.nextDamageReportId++,reservationId:_dmgResId,employeeId:currentUser.id,description:desc,extraCharge:charge,createdAt:new Date().toISOString().split('T')[0]});
-  const r=getReservationById(_dmgResId);
-  if(r&&charge>0)r.totalAmount+=charge;
-  saveDB();closeModal('dmgModal');showPage('empDamage');
+let _dmgResId = null;
+function openDmgModal(id) { _dmgResId = id; openModal('dmgModal'); }
+
+function previewDmgPhoto(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const prev = document.getElementById('dmgPhotoPreview');
+    const img  = document.getElementById('dmgPhotoImg');
+    if (prev && img) { img.src = e.target.result; prev.style.display = 'block'; }
+  };
+  reader.readAsDataURL(file);
 }
+
+async function saveDmg() {
+  const desc   = document.getElementById('dmgDesc').value.trim();
+  const charge = parseFloat(document.getElementById('dmgCharge').value || 0);
+  if (!desc) { showAlert('dmgAlert', 'Açıklama gerekli.', 'danger'); return; }
+  // Fotoğraf Base64 al
+  const photoEl = document.getElementById('dmgPhotoImg');
+  const photoData = (photoEl && photoEl.src && photoEl.src.startsWith('data:')) ? photoEl.src : null;
+  try {
+    await apiAddDamageReport({ reservationId: _dmgResId, employeeId: currentUser.id, description: desc, extraCharge: charge, photoData });
+    closeModal('dmgModal');
+    showPage('empDamage');
+  } catch (e) { showAlert('dmgAlert', e.error || 'Kayıt başarısız.', 'danger'); }
+}
+
 
 function renderEmpVehicles(){
   const vehs=DB.vehicles.filter(v=>v.branchId===currentUser.branchId);
@@ -145,10 +207,12 @@ function renderEmpVehicles(){
   return layout('Araçlar','',content);
 }
 
-function updVehStatus(id,status){
-  const v=getVehicleById(id);
-  if(v&&v.status!=='Rented'){v.status=status;saveDB();}
-  else alert('Kiradaki araç durumu değiştirilemez.');
+async function updVehStatus(id, status) {
+  const v = getVehicleById(id);
+  if (v?.status === 'Rented') { alert('Kiradaki araç durumu değiştirilemez.'); return; }
+  try {
+    await apiUpdateVehicleStatus(id, status);
+  } catch (e) { alert(e.error || 'Güncelleme başarısız.'); }
 }
 
 function renderEmpCustomers(){

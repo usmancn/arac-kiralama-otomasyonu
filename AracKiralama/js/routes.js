@@ -23,6 +23,7 @@ registerPage('adminCustomers', () => renderAdminCustomers());
 registerPage('adminReservations', () => renderAdminReservations());
 registerPage('adminPayments', () => renderAdminPayments());
 registerPage('adminReports', () => renderAdminReports());
+registerPage('adminCampaigns', () => renderAdminCampaigns());
 registerPage('adminDatabase', () => renderAdminDatabase());
 
 // ========== BAŞLAT ==========

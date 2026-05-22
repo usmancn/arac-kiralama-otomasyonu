@@ -132,17 +132,20 @@ function whyUsCarouselHtml() {
 }
 
 function campaignsCarouselHtml() {
-  const campaigns = [
-    { tag: 'Kampanya', title: 'SUV fırsatları', desc: 'Tucson ve RAV4 — günlük özel fiyat', color: 'c1' },
-    { tag: 'Yeni', title: 'Premium segment', desc: 'BMW ve Mercedes — kurumsal indirim', color: 'c2' },
-    { tag: 'Popüler', title: 'Haftalık kiralama', desc: '7 gün ve üzeri ek avantaj', color: 'c3' },
-    { tag: 'Ekonomi', title: 'Şehir içi paket', desc: 'Clio ve Egea ile uygun fiyat', color: 'c4' }
-  ];
+  const campaigns = (typeof DB !== 'undefined' && DB.campaigns && DB.campaigns.length)
+    ? DB.campaigns.filter(c => c.isActive !== false)
+    : [
+        { tag: 'Kampanya', title: 'SUV fırsatları',   description: 'Tucson ve RAV4 — günlük özel fiyat', color: 'c1' },
+        { tag: 'Yeni',     title: 'Premium segment',  description: 'BMW ve Mercedes — kurumsal indirim', color: 'c2' },
+        { tag: 'Popüler',  title: 'Haftalık kiralama', description: '7 gün ve üzeri ek avantaj',         color: 'c3' },
+        { tag: 'Ekonomi',  title: 'Şehir içi paket',  description: 'Clio ve Egea ile uygun fiyat',      color: 'c4' }
+      ];
   const html = campaigns.map(c =>
-    `<div class="carousel-slide campaign-slide campaign-${c.color}">
-      <span class="campaign-tag">${c.tag}</span>
+    `<div class="carousel-slide campaign-slide campaign-${c.color || 'c1'}">
+      <span class="campaign-tag">${c.tag || 'Kampanya'}</span>
       <h3>${c.title}</h3>
-      <p>${c.desc}</p>
+      <p>${c.description || ''}</p>
+      ${c.discountPercent ? `<div style="font-size:18px;font-weight:900;color:#fff;margin:6px 0">%${c.discountPercent} İndirim</div>` : ''}
       <button type="button" class="btn btn-ghost btn-sm" onclick="showPage('vehicleSearch')">İncele</button>
     </div>`
   ).join('');

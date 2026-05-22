@@ -119,52 +119,114 @@ function openEditVehicle(id){
   openModal('vehicleModal');
 }
 
-function saveVehicle(){
-  const brand=document.getElementById('vBrand').value.trim();
-  const model=document.getElementById('vModel').value.trim();
-  const plate=document.getElementById('vPlate').value.trim();
-  const year=parseInt(document.getElementById('vYear').value);
-  const cat=document.getElementById('vCat').value;
-  const fuel=document.getElementById('vFuel').value;
-  const rate=parseInt(document.getElementById('vRate').value);
-  const km=parseInt(document.getElementById('vKm').value||0);
-  const branchId=parseInt(document.getElementById('vBranch').value);
-  if(!brand||!model||!plate||!rate){showAlert('vehicleFormAlert','Zorunlu alanları doldurun.','danger');return;}
-  if(editingVehicleId){
-    const v=getVehicleById(editingVehicleId);
-    Object.assign(v,{brand,model,plate,year,category:cat,fuelType:fuel,dailyRate:rate,km,branchId});
-  } else {
-    const newV = {id:Math.max(...DB.vehicles.map(v=>v.id))+1,plate,brand,model,year,category:cat,dailyRate:rate,status:'Available',branchId,km,fuelType:fuel,seats:5};
-    enrichVehicleCatalog(newV);
-    DB.vehicles.push(newV);
+async function saveVehicle() {
+  const brand = document.getElementById('vBrand').value.trim();
+  const model = document.getElementById('vModel').value.trim();
+  const plate = document.getElementById('vPlate').value.trim();
+  const year  = parseInt(document.getElementById('vYear').value);
+  const cat   = document.getElementById('vCat').value;
+  const fuel  = document.getElementById('vFuel').value;
+  const rate  = parseInt(document.getElementById('vRate').value);
+  const km    = parseInt(document.getElementById('vKm').value || 0);
+  const branchId = parseInt(document.getElementById('vBranch').value);
+  if (!brand||!model||!plate||!rate) { showAlert('vehicleFormAlert','Zorunlu alanları doldurun.','danger'); return; }
+  const btn = document.querySelector('#vehicleModal .btn-primary');
+  if (btn) btn.disabled = true;
+  try {
+    if (editingVehicleId) {
+      await apiUpdateVehicle(editingVehicleId, { brand, model, plate, year, category: cat, fuelType: fuel, dailyRate: rate, km, branchId, status: getVehicleById(editingVehicleId)?.status || 'Available' });
+    } else {
+      await apiAddVehicle({ brand, model, plate, year, category: cat, fuelType: fuel, dailyRate: rate, km, branchId });
+    }
+    closeModal('vehicleModal'); showPage('adminVehicles');
+  } catch (e) {
+    showAlert('vehicleFormAlert', e.error || 'Kayıt başarısız.', 'danger');
+    if (btn) btn.disabled = false;
   }
-  saveDB();closeModal('vehicleModal');showPage('adminVehicles');
 }
 
-function deleteVehicle(id){
-  if(!confirm('Aracı silmek istediğinize emin misiniz?'))return;
-  const idx=DB.vehicles.findIndex(v=>v.id===id);
-  if(idx>=0){DB.vehicles.splice(idx,1);saveDB();showPage('adminVehicles');}
+async function deleteVehicle(id) {
+  if (!confirm('Aracı silmek istediğinize emin misiniz?')) return;
+  try { await apiDeleteVehicle(id); showPage('adminVehicles'); }
+  catch (e) { alert(e.error || 'Silme başarısız.'); }
 }
 
-// ========== ADMİN ŞUBELER ==========
-function renderAdminBranches(){
-  const cards=DB.branches.map(b=>{
-    const vCnt=DB.vehicles.filter(v=>v.branchId===b.id).length;
-    const eCnt=DB.employees.filter(e=>e.branchId===b.id).length;
+function renderAdminBranches() {
+  const branchModalId = 'branchModal';
+  const cards = DB.branches.map(b => {
+    const vCnt = DB.vehicles.filter(v => v.branchId === b.id).length;
+    const eCnt = DB.employees.filter(e => e.branchId === b.id).length;
     return `<div class="card">
       <div class="branch-card-icon">${navIcon('branch')}</div>
       <div style="font-size:16px;font-weight:700;margin-bottom:4px;">${b.name}</div>
-      <div class="text-muted" style="font-size:13px;margin-bottom:12px;">${b.address}</div>
+      <div class="text-muted" style="font-size:13px;margin-bottom:12px;">${b.address}<br>${b.city}</div>
       <div style="display:flex;gap:8px;margin-bottom:12px;">
         <span class="badge badge-primary">${vCnt} Araç</span>
         <span class="badge badge-success">${eCnt} Personel</span>
       </div>
-      <div class="text-muted" style="font-size:13px;">${b.phone}</div>
+      <div class="text-muted" style="font-size:13px;margin-bottom:14px;">${b.phone}</div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-ghost btn-sm" onclick="openEditBranch(${b.id})">Düzenle</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteBranch(${b.id})">Sil</button>
+      </div>
     </div>`;
   }).join('');
-  const content=`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:20px;">${cards}</div>`;
+  const content = `
+    <div style="display:flex;justify-content:flex-end;margin-bottom:20px;">
+      <button class="btn btn-primary" onclick="openAddBranch()">+ Şube Ekle</button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:20px;">${cards}</div>
+    <div class="modal-overlay" id="branchModal">
+      <div class="modal">
+        <div class="modal-header"><div class="modal-title" id="branchModalTitle">Şube</div><button class="modal-close" onclick="closeModal('branchModal')">✕</button></div>
+        <div class="modal-body">
+          <div id="branchAlert"></div>
+          <div class="form-group"><label class="form-label">Şube Adı</label><input class="form-control" id="bName"/></div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Şehir</label><input class="form-control" id="bCity"/></div>
+            <div class="form-group"><label class="form-label">Telefon</label><input class="form-control" id="bPhone"/></div>
+          </div>
+          <div class="form-group"><label class="form-label">Adres</label><input class="form-control" id="bAddr"/></div>
+        </div>
+        <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('branchModal')">İptal</button><button class="btn btn-primary" onclick="saveBranch()">Kaydet</button></div>
+      </div>
+    </div>`;
   return appLayout('Şube Yönetimi', content);
+}
+
+let _editingBranchId = null;
+function openAddBranch() {
+  _editingBranchId = null;
+  document.getElementById('branchModalTitle').textContent = 'Şube Ekle';
+  ['bName','bCity','bPhone','bAddr'].forEach(id => document.getElementById(id).value = '');
+  openModal('branchModal');
+}
+function openEditBranch(id) {
+  _editingBranchId = id;
+  const b = DB.branches.find(x => x.id === id);
+  document.getElementById('branchModalTitle').textContent = 'Şubeyi Düzenle';
+  document.getElementById('bName').value  = b.name;
+  document.getElementById('bCity').value  = b.city;
+  document.getElementById('bPhone').value = b.phone;
+  document.getElementById('bAddr').value  = b.address;
+  openModal('branchModal');
+}
+async function saveBranch() {
+  const name = document.getElementById('bName').value.trim();
+  const city = document.getElementById('bCity').value.trim();
+  const phone = document.getElementById('bPhone').value.trim();
+  const addr = document.getElementById('bAddr').value.trim();
+  if (!name||!city||!phone||!addr) { showAlert('branchAlert','Tüm alanlar zorunludur.','danger'); return; }
+  try {
+    if (_editingBranchId) { await apiUpdateBranch(_editingBranchId, { name, city, phone, address: addr }); }
+    else { await apiAddBranch({ name, city, phone, address: addr }); }
+    closeModal('branchModal'); showPage('adminBranches');
+  } catch (e) { showAlert('branchAlert', e.error || 'Kayıt başarısız.', 'danger'); }
+}
+async function deleteBranch(id) {
+  if (!confirm('Şubeyi silmek istediğinize emin misiniz?')) return;
+  try { await apiDeleteBranch(id); showPage('adminBranches'); }
+  catch (e) { alert(e.error || 'Silme başarısız.'); }
 }
 
 // ========== ADMİN PERSONEL ==========
@@ -206,22 +268,24 @@ function renderAdminEmployees(){
   return appLayout('Personel Yönetimi', content);
 }
 
-function addEmployee(){
-  const first=document.getElementById('empFirst').value.trim();
-  const last=document.getElementById('empLast').value.trim();
-  const email=document.getElementById('empEmail').value.trim();
-  const pw=document.getElementById('empPw').value;
-  const role=document.getElementById('empRole').value;
-  const branchId=parseInt(document.getElementById('empBranch').value);
-  if(!first||!last||!email||!pw){showAlert('empAddAlert','Tüm alanları doldurun.','danger');return;}
-  DB.employees.push({id:Math.max(...DB.employees.map(e=>e.id))+1,firstName:first,lastName:last,email,role,passwordHash:pw,branchId});
-  saveDB();closeModal('empAddModal');showPage('adminEmployees');
+async function addEmployee() {
+  const first    = document.getElementById('empFirst').value.trim();
+  const last     = document.getElementById('empLast').value.trim();
+  const email    = document.getElementById('empEmail').value.trim();
+  const pw       = document.getElementById('empPw').value;
+  const role     = document.getElementById('empRole').value;
+  const branchId = parseInt(document.getElementById('empBranch').value);
+  if (!first||!last||!email||!pw) { showAlert('empAddAlert', 'Tüm alanları doldurun.', 'danger'); return; }
+  try {
+    await apiAddEmployee({ firstName: first, lastName: last, email, password: pw, role, branchId });
+    closeModal('empAddModal'); showPage('adminEmployees');
+  } catch (e) { showAlert('empAddAlert', e.error || 'Kayıt başarısız.', 'danger'); }
 }
 
-function deleteEmployee(id){
-  if(!confirm('Personeli silmek istediğinize emin misiniz?'))return;
-  const idx=DB.employees.findIndex(e=>e.id===id);
-  if(idx>=0){DB.employees.splice(idx,1);saveDB();showPage('adminEmployees');}
+async function deleteEmployee(id) {
+  if (!confirm('Personeli silmek istediğinize emin misiniz?')) return;
+  try { await apiDeleteEmployee(id); showPage('adminEmployees'); }
+  catch (e) { alert(e.error || 'Silme başarısız.'); }
 }
 
 // ========== ADMİN MÜŞTERİLER ==========
@@ -270,10 +334,10 @@ function renderAdminReservations(){
   return appLayout('Rezervasyon Yönetimi', content);
 }
 
-function adminCancelRes(id){
-  if(!confirm('Rezervasyonu iptal et?'))return;
-  const r=getReservationById(id);
-  if(r){r.status='Cancelled';const v=getVehicleById(r.vehicleId);if(v)v.status='Available';saveDB();showPage('adminReservations');}
+async function adminCancelRes(id) {
+  if (!confirm('Rezervasyonu iptal et?')) return;
+  try { await apiCancelReservation(id); showPage('adminReservations'); }
+  catch (e) { alert(e.error || 'İptal başarısız.'); }
 }
 
 // ========== ADMİN ÖDEMELER ==========
@@ -304,47 +368,100 @@ function renderAdminPayments(){
 }
 
 // ========== ADMİN RAPORLAR ==========
-function renderAdminReports(){
-  const byBranch=DB.branches.map(b=>{
-    const bRes=DB.reservations.filter(r=>{const v=getVehicleById(r.vehicleId);return v&&v.branchId===b.id;});
-    const income=bRes.filter(r=>r.paymentStatus==='Paid').reduce((s,r)=>s+r.totalAmount,0);
-    return {name:b.name,city:b.city,res:bRes.length,income};
+function renderAdminReports(dateFrom, dateTo) {
+  const today      = new Date().toISOString().split('T')[0];
+  const firstOfMon = today.slice(0,8) + '01';
+  const df = dateFrom || firstOfMon;
+  const dt = dateTo   || today;
+
+  // Tarih filtreli rezervasyonlar
+  const filtered = DB.reservations.filter(r => r.startDate >= df && r.startDate <= dt);
+  const paid     = filtered.filter(r => r.paymentStatus === 'Paid');
+  const totalRev = paid.reduce((s,r) => s + r.totalAmount, 0);
+
+  // Şube bazlı
+  const byBranch = DB.branches.map(b => {
+    const bRes    = filtered.filter(r => { const v = getVehicleById(r.vehicleId); return v && v.branchId === b.id; });
+    const bIncome = bRes.filter(r => r.paymentStatus === 'Paid').reduce((s,r) => s + r.totalAmount, 0);
+    return { name: b.name, city: b.city, res: bRes.length, income: bIncome };
   });
-  const byCat=DB.vehicles.reduce((acc,v)=>{acc[v.category]=(acc[v.category]||0)+1;return acc;},{});
 
-  const branchRows=byBranch.map(b=>`<tr>
-    <td><strong>${b.name}</strong></td>
-    <td>${b.city}</td>
-    <td>${b.res}</td>
-    <td>${formatMoney(b.income)}</td>
-  </tr>`).join('');
+  // Aylık gelir (son 6 ay)
+  const monthly = {};
+  DB.reservations.filter(r => r.paymentStatus === 'Paid').forEach(r => {
+    const mo = r.startDate?.slice(0,7);
+    if (mo) monthly[mo] = (monthly[mo] || 0) + r.totalAmount;
+  });
+  const monthlyRows = Object.entries(monthly).sort().slice(-6).map(([mo, inc]) =>
+    `<tr><td>${mo}</td><td>${formatMoney(inc)}</td></tr>`
+  ).join('') || '<tr><td colspan="2">Veri yok</td></tr>';
 
-  const catRows=Object.entries(byCat).map(([cat,cnt])=>`<tr>
-    <td>${statusBadge(cat)}</td>
-    <td>${cnt}</td>
-    <td>${Math.round(cnt/DB.vehicles.length*100)}%</td>
-  </tr>`).join('');
+  const byCat    = DB.vehicles.reduce((acc,v) => { acc[v.category]=(acc[v.category]||0)+1; return acc; }, {});
+  const branchRows = byBranch.map(b =>
+    `<tr><td><strong>${b.name}</strong></td><td>${b.city}</td><td>${b.res}</td><td>${formatMoney(b.income)}</td></tr>`
+  ).join('');
+  const catRows = Object.entries(byCat).map(([cat,cnt]) =>
+    `<tr><td>${statusBadge(cat)}</td><td>${cnt}</td><td>${Math.round(cnt/DB.vehicles.length*100)}%</td></tr>`
+  ).join('');
 
-  const content=`
+  const content = `
+    <!-- Tarih Filtresi -->
+    <div class="card" style="margin-bottom:20px;">
+      <div class="card-header"><div class="card-title">📅 Tarih Aralığı Filtresi</div></div>
+      <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;padding:0 4px 4px;">
+        <div class="form-group" style="margin:0;flex:1;min-width:140px;">
+          <label class="form-label">Başlangıç</label>
+          <input class="form-control" type="date" id="rpFrom" value="${df}"/>
+        </div>
+        <div class="form-group" style="margin:0;flex:1;min-width:140px;">
+          <label class="form-label">Bitiş</label>
+          <input class="form-control" type="date" id="rpTo" value="${dt}"/>
+        </div>
+        <button class="btn btn-primary" onclick="filterReports()">Filtrele</button>
+        <button class="btn btn-ghost" onclick="renderAdminReports();showPage('adminReports')">Sıfırla</button>
+      </div>
+    </div>
+
+    <!-- Özet Kartlar -->
+    <div class="stats-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:20px;">
+      <div class="stat-card"><div class="stat-icon green">💰</div><div><div class="stat-value">${formatMoney(totalRev)}</div><div class="stat-label">Dönem Geliri</div></div></div>
+      <div class="stat-card"><div class="stat-icon blue">📋</div><div><div class="stat-value">${filtered.length}</div><div class="stat-label">Rezervasyon</div></div></div>
+      <div class="stat-card"><div class="stat-icon amber">💳</div><div><div class="stat-value">${paid.length}</div><div class="stat-label">Ödenen</div></div></div>
+    </div>
+
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
       <div class="card">
         <div class="card-header"><div class="card-title">🏢 Şube Bazlı Rapor</div></div>
         <div class="table-wrap"><table><thead><tr><th>Şube</th><th>Şehir</th><th>Rezervasyon</th><th>Gelir</th></tr></thead><tbody>${branchRows}</tbody></table></div>
       </div>
       <div class="card">
-        <div class="card-header"><div class="card-title">🚗 Kategori Dağılımı</div></div>
-        <div class="table-wrap"><table><thead><tr><th>Kategori</th><th>Araç Sayısı</th><th>Oran</th></tr></thead><tbody>${catRows}</tbody></table></div>
+        <div class="card-header"><div class="card-title">📈 Aylık Gelir (Son 6 Ay)</div></div>
+        <div class="table-wrap"><table><thead><tr><th>Ay</th><th>Gelir</th></tr></thead><tbody>${monthlyRows}</tbody></table></div>
       </div>
     </div>
-    <div class="card" style="margin-top:20px;">
-      <div class="card-header"><div class="card-title">⚠️ Hasar Özeti</div></div>
-      <div style="display:flex;gap:20px;">
-        <div class="stat-card" style="flex:1;"><div class="stat-icon red">⚠️</div><div><div class="stat-value">${DB.damageReports.length}</div><div class="stat-label">Toplam Hasar</div></div></div>
-        <div class="stat-card" style="flex:1;"><div class="stat-icon amber">💸</div><div><div class="stat-value">${formatMoney(DB.damageReports.reduce((s,d)=>s+d.extraCharge,0))}</div><div class="stat-label">Hasar Tahsilatı</div></div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:20px;">
+      <div class="card">
+        <div class="card-header"><div class="card-title">🚗 Kategori Dağılımı</div></div>
+        <div class="table-wrap"><table><thead><tr><th>Kategori</th><th>Araç</th><th>Oran</th></tr></thead><tbody>${catRows}</tbody></table></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">⚠️ Hasar Özeti</div></div>
+        <div style="display:flex;gap:16px;padding:8px 0;">
+          <div class="stat-card" style="flex:1"><div class="stat-icon red">⚠️</div><div><div class="stat-value">${DB.damageReports.length}</div><div class="stat-label">Toplam Hasar</div></div></div>
+          <div class="stat-card" style="flex:1"><div class="stat-icon amber">💸</div><div><div class="stat-value">${formatMoney(DB.damageReports.reduce((s,d)=>s+(d.extraCharge||0),0))}</div><div class="stat-label">Hasar Tahsilatı</div></div></div>
+        </div>
       </div>
     </div>`;
   return appLayout('Raporlar', content);
 }
+
+function filterReports() {
+  const df = document.getElementById('rpFrom')?.value;
+  const dt = document.getElementById('rpTo')?.value;
+  document.getElementById('appContent').innerHTML = renderAdminReports(df, dt);
+}
+
+
 
 // ========== ADMİN VERİTABANI YÖNETİMİ ==========
 function renderAdminDatabase() {
@@ -437,3 +554,121 @@ function exportJSON() {
   a.click();
   URL.revokeObjectURL(url);
 }
+
+// ========== ADMİN KAMPANYALAR ==========
+function renderAdminCampaigns() {
+  const camps = DB.campaigns || [];
+  const colors = ['c1','c2','c3','c4'];
+  const tags   = ['Kampanya','Yeni','Popüler','Ekonomi','Sezon','Kurumsal'];
+
+  const cards = camps.map(c => `
+    <div class="carousel-slide campaign-slide campaign-${c.color}" style="min-width:260px;position:relative;">
+      <span class="campaign-tag">${c.tag || 'Kampanya'}</span>
+      <h3>${c.title}</h3>
+      <p>${c.description || ''}</p>
+      ${c.discountPercent ? `<div style="font-size:20px;font-weight:900;color:#fff;margin:8px 0">%${c.discountPercent} İndirim</div>` : ''}
+      ${c.category ? `<div style="font-size:11px;opacity:0.7;margin-bottom:8px;">Kategori: ${c.category}</div>` : ''}
+      <div style="display:flex;gap:6px;margin-top:auto;">
+        <button class="btn btn-ghost btn-sm" onclick="openEditCampaign(${c.id})" style="background:rgba(255,255,255,0.2);color:#fff;border:1px solid rgba(255,255,255,0.3)">Düzenle</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteCampaign(${c.id})">Sil</button>
+      </div>
+    </div>`).join('') || '<div class="empty"><div class="empty-ico">📢</div><h3>Kampanya yok</h3></div>';
+
+  const catOpts = ['Economy','Comfort','SUV','Premium'].map(c => `<option value="${c}">${c}</option>`).join('');
+  const colorOpts = colors.map(c => `<option value="${c}">${c.toUpperCase()}</option>`).join('');
+  const tagOpts = tags.map(t => `<option value="${t}">${t}</option>`).join('');
+
+  const content = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;">
+      <div>
+        <div style="font-size:20px;font-weight:800">📢 Kampanya Yönetimi</div>
+        <div style="font-size:13px;color:var(--text2);margin-top:2px">${camps.length} aktif kampanya</div>
+      </div>
+      <button class="btn btn-primary" onclick="openAddCampaign()">+ Kampanya Ekle</button>
+    </div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;padding-bottom:16px;">${cards}</div>
+
+    <div class="modal-overlay" id="campModal">
+      <div class="modal">
+        <div class="modal-header">
+          <div class="modal-title" id="campModalTitle">Kampanya Ekle</div>
+          <button class="modal-close" onclick="closeModal('campModal')">✕</button>
+        </div>
+        <div class="modal-body">
+          <div id="campAlert"></div>
+          <div class="form-group"><label class="form-label">Başlık</label><input class="form-control" id="cmpTitle" placeholder="Kampanya başlığı"/></div>
+          <div class="form-group"><label class="form-label">Açıklama</label><textarea class="form-control" id="cmpDesc" rows="2" placeholder="Kampanya açıklaması"></textarea></div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Etiket</label><select class="form-control" id="cmpTag">${tagOpts}</select></div>
+            <div class="form-group"><label class="form-label">Renk Teması</label><select class="form-control" id="cmpColor">${colorOpts}</select></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">İndirim (%)</label><input class="form-control" type="number" id="cmpDiscount" min="0" max="100" value="10"/></div>
+            <div class="form-group"><label class="form-label">Kategori (opsiyonel)</label><select class="form-control" id="cmpCat"><option value="">Tümü</option>${catOpts}</select></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" style="display:flex;align-items:center;gap:8px;">
+              <input type="checkbox" id="cmpActive" checked> Aktif
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" onclick="closeModal('campModal')">İptal</button>
+          <button class="btn btn-primary" onclick="saveCampaign()">Kaydet</button>
+        </div>
+      </div>
+    </div>`;
+
+  return appLayout('Kampanya Yönetimi', content);
+}
+
+let _editingCampId = null;
+function openAddCampaign() {
+  _editingCampId = null;
+  document.getElementById('campModalTitle').textContent = 'Kampanya Ekle';
+  document.getElementById('cmpTitle').value = '';
+  document.getElementById('cmpDesc').value  = '';
+  document.getElementById('cmpDiscount').value = '10';
+  document.getElementById('cmpCat').value   = '';
+  document.getElementById('cmpActive').checked = true;
+  openModal('campModal');
+}
+function openEditCampaign(id) {
+  _editingCampId = id;
+  const c = (DB.campaigns || []).find(x => x.id === id);
+  if (!c) return;
+  document.getElementById('campModalTitle').textContent = 'Kampanyayı Düzenle';
+  document.getElementById('cmpTitle').value   = c.title;
+  document.getElementById('cmpDesc').value    = c.description || '';
+  document.getElementById('cmpTag').value     = c.tag || 'Kampanya';
+  document.getElementById('cmpColor').value   = c.color || 'c1';
+  document.getElementById('cmpDiscount').value = c.discountPercent || 0;
+  document.getElementById('cmpCat').value     = c.category || '';
+  document.getElementById('cmpActive').checked = c.isActive !== false;
+  openModal('campModal');
+}
+async function saveCampaign() {
+  const title          = document.getElementById('cmpTitle').value.trim();
+  const description    = document.getElementById('cmpDesc').value.trim();
+  const tag            = document.getElementById('cmpTag').value;
+  const color          = document.getElementById('cmpColor').value;
+  const discountPercent = parseInt(document.getElementById('cmpDiscount').value || 0);
+  const category       = document.getElementById('cmpCat').value || null;
+  const isActive       = document.getElementById('cmpActive').checked;
+  if (!title) { showAlert('campAlert','Başlık gerekli.','danger'); return; }
+  try {
+    if (_editingCampId) {
+      await apiUpdateCampaign(_editingCampId, { title, description, tag, color, discountPercent, category, isActive });
+    } else {
+      await apiAddCampaign({ title, description, tag, color, discountPercent, category, isActive });
+    }
+    closeModal('campModal');
+    showPage('adminCampaigns');
+  } catch (e) { showAlert('campAlert', e.error || 'Kayıt başarısız.', 'danger'); }
+}
+async function deleteCampaign(id) {
+  if (!confirm('Kampanyayı silmek istediğinize emin misiniz?')) return;
+  try { await apiDeleteCampaign(id); showPage('adminCampaigns'); }
+  catch (e) { alert(e.error || 'Silme başarısız.'); }
+}
+

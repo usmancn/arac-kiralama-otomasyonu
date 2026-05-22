@@ -1,5 +1,5 @@
 // ============================================================
-// AUTH PAGES
+// AUTH PAGES — API tabanlı giriş, kayıt, şifremi unuttum
 // ============================================================
 function renderLoginPage() {
   return `<div class="lp-root">
@@ -78,13 +78,14 @@ function renderLoginPage() {
           </div>
         </div>
 
-        <button class="lp-btn" onclick="doLogin()">
+        <button class="lp-btn" id="loginBtn" onclick="doLogin()">
           Giriş Yap
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
         </button>
 
         <div class="lp-register" id="loginRegisterHint">
           Hesabınız yok mu? <a href="#" onclick="openModal('registerModal');return false">Ücretsiz kayıt olun →</a>
+          <br><a href="#" onclick="openModal('forgotModal');return false" style="font-size:12px;color:var(--text3);margin-top:6px;display:inline-block">Şifremi unuttum</a>
         </div>
 
         <details class="lp-demo">
@@ -98,6 +99,7 @@ function renderLoginPage() {
       </div>
     </div>
     ${registerModal()}
+    ${forgotModal()}
   </div>`;
 }
 
@@ -111,19 +113,30 @@ function switchTab(role) {
   if (hint) hint.style.display = role === 'Customer' ? 'block' : 'none';
 }
 
-function doLogin() {
+async function doLogin() {
   const email = document.getElementById('loginEmail').value.trim();
   const pw    = document.getElementById('loginPw').value;
   const err   = document.getElementById('loginErr');
+  const btn   = document.getElementById('loginBtn');
+
   if (!email || !pw) { err.style.display='flex'; err.textContent='E-posta ve şifre gerekli.'; return; }
-  if (login(email, pw, loginRole)) {
+  err.style.display = 'none';
+  if (btn) { btn.disabled = true; btn.textContent = 'Giriş yapılıyor...'; }
+
+  try {
+    const result = await apiLogin(email, pw, loginRole);
+    currentUser = result.user;
+    currentRole = result.role;
+    sessionStorage.setItem('aks_user', JSON.stringify({ id: currentUser.id, role: currentRole }));
     showPage(defaultPageForRole());
-  } else {
+  } catch (e) {
     err.style.display = 'flex';
-    err.textContent = loginRole === 'Admin' ? 'Yönetici girişi başarısız.' : 'E-posta veya şifre hatalı.';
+    err.textContent = e.error || 'Giriş başarısız.';
+    if (btn) { btn.disabled = false; btn.innerHTML = 'Giriş Yap <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>'; }
   }
 }
 
+// ---- KAYIT MODAL ----
 function registerModal() {
   return `<div class="modal-overlay" id="registerModal">
     <div class="modal">
@@ -149,26 +162,107 @@ function registerModal() {
       </div>
       <div class="modal-footer">
         <button class="btn btn-ghost" onclick="closeModal('registerModal')">İptal</button>
-        <button class="btn btn-primary" onclick="doRegister()">Kayıt Ol</button>
+        <button class="btn btn-primary" id="regBtn" onclick="doRegister()">Kayıt Ol</button>
       </div>
     </div>
   </div>`;
 }
 
-function doRegister() {
-  const first=document.getElementById('rFirst').value.trim();
-  const last=document.getElementById('rLast').value.trim();
-  const nat=document.getElementById('rNat').value.trim();
-  const lic=document.getElementById('rLic').value.trim();
-  const email=document.getElementById('rEmail').value.trim();
-  const phone=document.getElementById('rPhone').value.trim();
-  const pw=document.getElementById('rPw').value;
-  if(!first||!last||!nat||!lic||!email||!phone||!pw){showAlert('regAlert','Tüm alanlar zorunludur.','danger');return;}
-  if(nat.length!==11){showAlert('regAlert','TC No 11 haneli olmalı.','danger');return;}
-  if(pw.length<6){showAlert('regAlert','Şifre en az 6 karakter.','danger');return;}
-  if(DB.customers.find(c=>c.email===email)){showAlert('regAlert','Bu e-posta zaten kayıtlı.','danger');return;}
-  DB.customers.push({id:DB.nextCustomerId++,nationalId:nat,licenseNo:lic,firstName:first,lastName:last,email,phone,passwordHash:pw,createdAt:new Date().toISOString().split('T')[0]});
-  saveDB();
-  showAlert('regAlert','Hesap oluşturuldu! Giriş yapabilirsiniz.','success');
-  setTimeout(()=>closeModal('registerModal'),1500);
+async function doRegister() {
+  const first = document.getElementById('rFirst').value.trim();
+  const last  = document.getElementById('rLast').value.trim();
+  const nat   = document.getElementById('rNat').value.trim();
+  const lic   = document.getElementById('rLic').value.trim();
+  const email = document.getElementById('rEmail').value.trim();
+  const phone = document.getElementById('rPhone').value.trim();
+  const pw    = document.getElementById('rPw').value;
+  const btn   = document.getElementById('regBtn');
+
+  if (!first||!last||!nat||!lic||!email||!phone||!pw) { showAlert('regAlert','Tüm alanlar zorunludur.','danger'); return; }
+  if (nat.length !== 11) { showAlert('regAlert','TC No 11 haneli olmalı.','danger'); return; }
+  if (pw.length < 6) { showAlert('regAlert','Şifre en az 6 karakter.','danger'); return; }
+
+  if (btn) btn.disabled = true;
+  try {
+    const newCustomer = await apiRegister({ firstName: first, lastName: last, nationalId: nat, licenseNo: lic, email, phone, password: pw });
+    // Lokal cache'e ekle
+    DB.customers.push({ ...newCustomer, passwordHash: '' });
+    showAlert('regAlert','Hesap oluşturuldu! Giriş yapabilirsiniz.','success');
+    setTimeout(() => closeModal('registerModal'), 1500);
+  } catch (e) {
+    showAlert('regAlert', e.error || 'Kayıt başarısız.', 'danger');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+// ---- ŞİFREMİ UNUTTUM MODAL ----
+function forgotModal() {
+  return `<div class="modal-overlay" id="forgotModal">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">Şifremi Unuttum</div>
+        <button class="modal-close" onclick="closeModal('forgotModal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="forgotAlert"></div>
+        <p style="font-size:13px;color:var(--text2);margin-bottom:16px">E-posta adresinizi girin, kimlik doğrulamasının ardından yeni şifre belirleyin.</p>
+        <div class="form-group" id="forgotEmailGroup">
+          <label class="form-label">E-posta</label>
+          <input class="form-control" type="email" id="forgotEmail" placeholder="kayıtlı e-posta"/>
+        </div>
+        <div id="forgotNewPwGroup" style="display:none">
+          <div class="form-group">
+            <label class="form-label">Yeni Şifre</label>
+            <input class="form-control" type="password" id="forgotNewPw" placeholder="Min. 6 karakter"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Yeni Şifre (Tekrar)</label>
+            <input class="form-control" type="password" id="forgotNewPw2" placeholder="Tekrar girin"/>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeModal('forgotModal')">İptal</button>
+        <button class="btn btn-primary" id="forgotBtn" onclick="doForgotStep()">Doğrula</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+let _forgotStep = 1, _forgotEmail = '';
+async function doForgotStep() {
+  const btn = document.getElementById('forgotBtn');
+  if (_forgotStep === 1) {
+    _forgotEmail = document.getElementById('forgotEmail').value.trim();
+    if (!_forgotEmail) { showAlert('forgotAlert','E-posta gerekli.','danger'); return; }
+    if (btn) btn.disabled = true;
+    try {
+      await apiForgotPassword(_forgotEmail, null);
+      showAlert('forgotAlert','✅ Hesap doğrulandı. Yeni şifrenizi belirleyin.','success');
+      document.getElementById('forgotEmailGroup').style.display = 'none';
+      document.getElementById('forgotNewPwGroup').style.display = 'block';
+      btn.textContent = 'Şifreyi Güncelle';
+      _forgotStep = 2;
+    } catch (e) {
+      showAlert('forgotAlert', e.error || 'E-posta bulunamadı.', 'danger');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  } else {
+    const pw  = document.getElementById('forgotNewPw').value;
+    const pw2 = document.getElementById('forgotNewPw2').value;
+    if (pw.length < 6) { showAlert('forgotAlert','Şifre en az 6 karakter.','danger'); return; }
+    if (pw !== pw2) { showAlert('forgotAlert','Şifreler uyuşmuyor.','danger'); return; }
+    if (btn) btn.disabled = true;
+    try {
+      await apiForgotPassword(_forgotEmail, pw);
+      showAlert('forgotAlert','🎉 Şifre başarıyla güncellendi! Giriş yapabilirsiniz.','success');
+      setTimeout(() => { closeModal('forgotModal'); _forgotStep = 1; }, 1800);
+    } catch (e) {
+      showAlert('forgotAlert', e.error || 'Güncelleme başarısız.', 'danger');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
 }

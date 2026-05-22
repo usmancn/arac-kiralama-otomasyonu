@@ -176,6 +176,7 @@ function navIcon(name) {
     chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 3 5-6"/></svg>',
     db: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/></svg>',
     warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>',
+    star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
   };
   return icons[name] || icons.dashboard;
 }
@@ -204,8 +205,9 @@ function navItems() {
     { p: 'adminCustomers',    i: 'user', l: 'Müşteriler',        s: null },
     { p: 'adminReservations', i: 'list', l: 'Rezervasyonlar',   s: 'VERİ' },
     { p: 'adminPayments',     i: 'pay', l: 'Ödemeler',          s: null },
-    { p: 'adminReports',      i: 'chart', l: 'Raporlar',          s: null },
-    { p: 'adminDatabase',     i: 'db', l: 'Veritabanı',        s: 'SİSTEM' },
+    { p: 'adminReports',      i: 'chart',  l: 'Raporlar',          s: null },
+    { p: 'adminCampaigns',    i: 'star',   l: 'Kampanyalar',       s: null },
+    { p: 'adminDatabase',     i: 'db',     l: 'Veritabanı',        s: 'SİSTEM' },
   ];
 }
 
@@ -271,11 +273,30 @@ function layout(title, sub, contentHtml, opts = {}) {
   const trust = isCustomer && !opts.plain ? '' : (isCustomer ? trustBarHtml() : '');
   const contentClass = opts.wide ? 'content content-wide' : 'content';
   const mainClass = opts.wide ? 'main main-customer' : 'main';
-  return `${sidebar()}<div class="${mainClass}">${topbar(title, sub)}${trust}<div class="${contentClass}">${contentHtml}</div>${appFooterHtml()}</div>`;
+  const hamburger = `
+    <button class="hamburger-btn" onclick="toggleSidebar()" aria-label="Men\u00fc">
+      <span></span><span></span><span></span>
+    </button>
+    <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>`;
+  return `${hamburger}${sidebar()}<div class="${mainClass}">${topbar(title, sub)}${trust}<div class="${contentClass}">${contentHtml}</div>${appFooterHtml()}</div>`;
 }
 
 function appLayout(title, contentHtml, subtitle = '') {
   return layout(title, subtitle, contentHtml);
+}
+
+function toggleSidebar() {
+  const sb  = document.getElementById('sidebar');
+  const ov  = document.getElementById('sidebarOverlay');
+  if (!sb) return;
+  const open = sb.classList.toggle('open');
+  if (ov) ov.classList.toggle('visible', open);
+}
+function closeSidebar() {
+  const sb = document.getElementById('sidebar');
+  const ov = document.getElementById('sidebarOverlay');
+  if (sb) sb.classList.remove('open');
+  if (ov) ov.classList.remove('visible');
 }
 
 // --- HELPERS ---
@@ -309,9 +330,27 @@ function statusBadge(s) {
 }
 
 // --- INIT ---
-function initApp() {
+async function initApp() {
   applySavedTheme();
   const app = document.getElementById('app');
+
+  // Sunucudan veri yükle
+  try {
+    await loadDataFromServer();
+  } catch (e) {
+    app.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:center;height:100vh;flex-direction:column;gap:20px;font-family:'Plus Jakarta Sans',sans-serif;background:#0f172a;color:#fff;">
+        <div style="font-size:56px">⚠️</div>
+        <div style="font-size:24px;font-weight:800">Sunucuya Bağlanılamadı</div>
+        <div style="color:#94a3b8;text-align:center;max-width:480px;line-height:1.6;font-size:15px">
+          Lütfen backend sunucusunu başlatın:<br>
+          <code style="background:#1e293b;padding:8px 16px;border-radius:8px;font-size:13px;display:inline-block;margin-top:10px;border:1px solid #334155">cd server &amp;&amp; node index.js</code>
+        </div>
+        <button onclick="location.reload()" style="padding:12px 28px;background:#c8102e;color:#fff;border:none;border-radius:10px;cursor:pointer;font-size:16px;font-weight:700;margin-top:8px">Tekrar Dene</button>
+      </div>`;
+    return;
+  }
+
   if (restoreSession()) {
     showPage(defaultPageForRole());
   } else {
